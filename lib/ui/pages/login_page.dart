@@ -532,10 +532,18 @@ class _LoginHeader extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          '请先登录后继续使用',
-          style: textTheme.bodyLarge?.copyWith(
+          '酷狗音乐的第三方客户端',
+          style: textTheme.bodyMedium?.copyWith(
+            color: colorScheme.primary,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '请先登录后继续使用。登录使用酷狗账号体系，与酷狗官方 App 通用。',
+          style: textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],
