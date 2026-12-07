@@ -599,6 +599,15 @@ class _LoginForm extends StatelessWidget {
                 fontWeight: FontWeight.w900,
               ),
             ),
+            const SizedBox(height: 6),
+            Text(
+              '没有酷狗账号？直接输入手机号获取验证码即可，'
+              '首次登录会自动注册并登录，无需单独注册。',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
             const SizedBox(height: 18),
             _LoginTextField(
               controller: mobileController,
