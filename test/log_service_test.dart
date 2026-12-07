@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kgka_music_hl/services/log_service.dart';
+import 'package:kamusic/services/log_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

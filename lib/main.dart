@@ -38,7 +38,7 @@ Future<void> main() async {
   final audioHandler = await AudioService.init(
     builder: MusicAudioHandler.new,
     config: const AudioServiceConfig(
-      androidNotificationChannelId: 'kgka_music_hl.playback',
+      androidNotificationChannelId: 'kamusic.playback',
       androidNotificationChannelName: 'KaMusic 播放控制',
       androidStopForegroundOnPause: false,
     ),

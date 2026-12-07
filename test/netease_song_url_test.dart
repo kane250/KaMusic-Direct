@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kgka_music_hl/config/app_config.dart';
-import 'package:kgka_music_hl/core/api_client.dart';
-import 'package:kgka_music_hl/models/music_models.dart';
-import 'package:kgka_music_hl/services/music_api.dart';
+import 'package:kamusic/config/app_config.dart';
+import 'package:kamusic/core/api_client.dart';
+import 'package:kamusic/models/music_models.dart';
+import 'package:kamusic/services/music_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response jsonResponse(Object body) {

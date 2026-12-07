@@ -54,7 +54,7 @@ class PlayerPage extends StatefulWidget {
 }
 
 class _PlayerPageState extends State<PlayerPage> {
-  static const _screenChannel = MethodChannel('kgka_music_hl/screen');
+  static const _screenChannel = MethodChannel('kamusic/screen');
   Song? _currentSong;
   bool _isScreenOn = false;
 

@@ -5,17 +5,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:kgka_music_hl/controllers/auth_controller.dart';
-import 'package:kgka_music_hl/controllers/download_controller.dart';
-import 'package:kgka_music_hl/controllers/local_music_controller.dart';
-import 'package:kgka_music_hl/controllers/player_controller.dart';
-import 'package:kgka_music_hl/controllers/theme_controller.dart';
-import 'package:kgka_music_hl/models/music_models.dart';
-import 'package:kgka_music_hl/services/cache_service.dart';
-import 'package:kgka_music_hl/services/music_api.dart';
-import 'package:kgka_music_hl/services/music_audio_handler.dart';
-import 'package:kgka_music_hl/services/playback_guard.dart';
-import 'package:kgka_music_hl/ui/pages/home_page.dart';
+import 'package:kamusic/controllers/auth_controller.dart';
+import 'package:kamusic/controllers/download_controller.dart';
+import 'package:kamusic/controllers/local_music_controller.dart';
+import 'package:kamusic/controllers/player_controller.dart';
+import 'package:kamusic/controllers/theme_controller.dart';
+import 'package:kamusic/models/music_models.dart';
+import 'package:kamusic/services/cache_service.dart';
+import 'package:kamusic/services/music_api.dart';
+import 'package:kamusic/services/music_audio_handler.dart';
+import 'package:kamusic/services/playback_guard.dart';
+import 'package:kamusic/ui/pages/home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Session extends Fake implements AudioSession {

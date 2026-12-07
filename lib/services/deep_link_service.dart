@@ -15,7 +15,7 @@ import '../services/playback_guard.dart';
 /// - kgka://control?action=next | prev | toggle | play | pause (控制播控)
 /// - kgka://search?keyword=周杰伦 (打开搜索)
 class DeepLinkService {
-  static const _channel = MethodChannel('kgka_music_hl/deep_link');
+  static const _channel = MethodChannel('kamusic/deep_link');
   static bool _initialized = false;
 
   /// 初始化监听原生发送的 Deep Link。

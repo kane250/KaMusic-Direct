@@ -11,7 +11,7 @@ class LocalMusicController extends ChangeNotifier {
     _init();
   }
 
-  static const _channel = MethodChannel('kgka_music_hl/local_music');
+  static const _channel = MethodChannel('kamusic/local_music');
   static const _excludedFoldersKey = 'settings.local_music_excluded_folders';
 
   bool _hasPermission = false;

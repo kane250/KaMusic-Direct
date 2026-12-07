@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kgka_music_hl/controllers/auth_controller.dart';
-import 'package:kgka_music_hl/controllers/player_controller.dart';
-import 'package:kgka_music_hl/controllers/theme_controller.dart';
-import 'package:kgka_music_hl/core/api_client.dart';
-import 'package:kgka_music_hl/models/music_models.dart';
-import 'package:kgka_music_hl/services/cache_service.dart';
-import 'package:kgka_music_hl/services/music_api.dart';
-import 'package:kgka_music_hl/services/music_audio_handler.dart';
-import 'package:kgka_music_hl/ui/pages/player_page.dart';
+import 'package:kamusic/controllers/auth_controller.dart';
+import 'package:kamusic/controllers/player_controller.dart';
+import 'package:kamusic/controllers/theme_controller.dart';
+import 'package:kamusic/core/api_client.dart';
+import 'package:kamusic/models/music_models.dart';
+import 'package:kamusic/services/cache_service.dart';
+import 'package:kamusic/services/music_api.dart';
+import 'package:kamusic/services/music_audio_handler.dart';
+import 'package:kamusic/ui/pages/player_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _RouteObserver extends NavigatorObserver {
@@ -27,10 +27,10 @@ void main() {
     'com.ryanheise.just_audio.methods',
     'com.ryanheise.audio_service.client.methods',
     'com.ryanheise.audio_service.handler.methods',
-    'kgka_music_hl/audio_effects',
-    'kgka_music_hl/super_lyric',
-    'kgka_music_hl/bluetooth_lyrics',
-    'kgka_music_hl/desktop_lyrics',
+    'kamusic/audio_effects',
+    'kamusic/super_lyric',
+    'kamusic/bluetooth_lyrics',
+    'kamusic/desktop_lyrics',
   ];
 
   setUp(() {
@@ -42,7 +42,7 @@ void main() {
               return call.method == 'init' ? {'id': 'lyrics-menu-test'} : {};
             }
             if (call.method == 'checkPermission') return true;
-            if (name == 'kgka_music_hl/super_lyric') return true;
+            if (name == 'kamusic/super_lyric') return true;
             return null;
           });
     }

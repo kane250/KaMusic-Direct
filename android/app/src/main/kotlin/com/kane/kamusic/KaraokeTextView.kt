@@ -1,4 +1,4 @@
-package com.hoilai.mm.music
+package com.kane.kamusic
 
 import android.content.Context
 import kotlin.math.abs

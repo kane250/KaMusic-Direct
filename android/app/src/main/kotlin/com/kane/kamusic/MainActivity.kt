@@ -1,4 +1,4 @@
-package com.hoilai.mm.music
+package com.kane.kamusic
 
 import android.Manifest
 import android.app.DownloadManager
@@ -91,7 +91,7 @@ class MainActivity : AudioServiceActivity() {
 
         deepLinkChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "kgka_music_hl/deep_link"
+            "kamusic/deep_link"
         ).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -109,7 +109,7 @@ class MainActivity : AudioServiceActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kgka_music_hl/screen")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kamusic/screen")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "setKeepScreenOn" -> {
@@ -126,7 +126,7 @@ class MainActivity : AudioServiceActivity() {
             }
 
         // 车机检测：isAutomotive 判别车机。
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kgka_music_hl/device")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kamusic/device")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "isAutomotive" -> result.success(isAutomotiveDevice())
@@ -134,7 +134,7 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kgka_music_hl/update")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kamusic/update")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "downloadAndInstallApk" -> {
@@ -157,7 +157,7 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kgka_music_hl/audio_effects")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kamusic/audio_effects")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getEqualizerConfig" -> {
@@ -215,7 +215,7 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kgka_music_hl/local_music")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kamusic/local_music")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "hasPermission" -> {
@@ -262,7 +262,7 @@ class MainActivity : AudioServiceActivity() {
 
         desktopLyricsChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "kgka_music_hl/desktop_lyrics"
+            "kamusic/desktop_lyrics"
         )
         registerLyricsStateReceiver()
         desktopLyricsChannel?.setMethodCallHandler { call, result ->
@@ -377,7 +377,7 @@ class MainActivity : AudioServiceActivity() {
         // SuperLyricApi 歌词发布到系统服务
         superLyricChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "kgka_music_hl/super_lyric"
+            "kamusic/super_lyric"
         )
         superLyricChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -522,7 +522,7 @@ class MainActivity : AudioServiceActivity() {
         // 车载蓝牙歌词广播
         val btLyricChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "kgka_music_hl/bluetooth_lyrics"
+            "kamusic/bluetooth_lyrics"
         )
         btLyricChannel.setMethodCallHandler { call, result ->
             when (call.method) {

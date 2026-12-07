@@ -195,8 +195,8 @@ QQ 导入支持短链接和歌单详情链接，直接读取公开歌单并分�
 
 ```bash
 # 克隆仓库
-git clone <repo-url>
-cd kgka_music_hl
+git clone https://github.com/kane250/KaMusic.git
+cd KaMusic
 
 # 安装依赖
 flutter pub get

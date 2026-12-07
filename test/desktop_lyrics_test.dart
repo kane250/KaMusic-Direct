@@ -1,9 +1,9 @@
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:kgka_music_hl/controllers/player_controller.dart";
-import "package:kgka_music_hl/core/api_client.dart";
-import "package:kgka_music_hl/services/music_api.dart";
-import "package:kgka_music_hl/services/music_audio_handler.dart";
+import "package:kamusic/controllers/player_controller.dart";
+import "package:kamusic/core/api_client.dart";
+import "package:kamusic/services/music_api.dart";
+import "package:kamusic/services/music_audio_handler.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 void main() {
@@ -31,22 +31,22 @@ void main() {
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel("kgka_music_hl/audio_effects"),
+      const MethodChannel("kamusic/audio_effects"),
       (call) async => null,
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel("kgka_music_hl/super_lyric"),
+      const MethodChannel("kamusic/super_lyric"),
       (call) async => true,
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel("kgka_music_hl/bluetooth_lyrics"),
+      const MethodChannel("kamusic/bluetooth_lyrics"),
       (call) async => null,
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel("kgka_music_hl/desktop_lyrics"),
+      const MethodChannel("kamusic/desktop_lyrics"),
       (call) async {
         if (call.method == "checkPermission") return true;
         return null;
@@ -67,7 +67,7 @@ void main() {
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel("kgka_music_hl/desktop_lyrics"),
+      const MethodChannel("kamusic/desktop_lyrics"),
       null,
     );
   });
@@ -88,7 +88,7 @@ void main() {
     // 模拟原生桌面歌词悬浮窗被用户点击关闭按钮（userClosed: true）
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
-      "kgka_music_hl/desktop_lyrics",
+      "kamusic/desktop_lyrics",
       const StandardMethodCodec().encodeMethodCall(
         const MethodCall("onVisibilityChanged", {
           "visible": false,
@@ -138,7 +138,7 @@ void main() {
     // 触发临时关闭
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
-      "kgka_music_hl/desktop_lyrics",
+      "kamusic/desktop_lyrics",
       const StandardMethodCodec().encodeMethodCall(
         const MethodCall("onVisibilityChanged", {
           "visible": false,

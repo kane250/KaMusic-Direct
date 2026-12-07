@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kgka_music_hl/services/audio_route_monitor.dart';
+import 'package:kamusic/services/audio_route_monitor.dart';
 
 /// 假 AudioSession：只实现 AudioRouteMonitor 用到的三个接口。
 class _MonitorShim implements AudioSession {

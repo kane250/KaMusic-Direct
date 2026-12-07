@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kgka_music_hl/services/app_update_service.dart';
-import 'package:kgka_music_hl/services/music_api.dart';
+import 'package:kamusic/services/app_update_service.dart';
+import 'package:kamusic/services/music_api.dart';
 
 class _Api extends Fake implements MusicApi {
   _Api(this.release);

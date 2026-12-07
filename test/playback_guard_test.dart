@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kgka_music_hl/services/audio_route_monitor.dart';
-import 'package:kgka_music_hl/services/playback_guard.dart';
+import 'package:kamusic/services/audio_route_monitor.dart';
+import 'package:kamusic/services/playback_guard.dart';
 
 const _speaker = AudioRouteSnapshot(
   known: true,
