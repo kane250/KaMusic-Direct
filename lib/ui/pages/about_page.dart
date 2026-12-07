@@ -200,6 +200,74 @@ class _AboutPageState extends State<AboutPage> {
                 ),
               ),
             ),
+            // ===== 使用帮助 =====
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.help_center_rounded,
+                      size: 20,
+                      color: colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '使用帮助',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                child: Column(
+                  children: const [
+                    _HelpCard(
+                      icon: Icons.account_circle_rounded,
+                      title: '账号与登录',
+                      items: [
+                        '无需单独注册：进入「我的」页点击头像即可登录，账号体系沿用上游酷狗账号，手机号 + 验证码首次登录即自动创建/绑定。',
+                        '验证码收不到：确认手机号无误、信号正常，等倒计时结束重新获取；同一手机号绑定了多个账号时，登录过程会让你选择。',
+                        '登录后可同步歌单、收藏，并使用 VIP 权益（母带音质、下载、听歌等级加速）；退出登录入口在「设置 → 账号」。',
+                        '登录异常可在「设置 → 运行日志与诊断」导出日志排查，或切换网络后重试。',
+                      ],
+                    ),
+                    SizedBox(height: 10),
+                    _HelpCard(
+                      icon: Icons.search_rounded,
+                      title: '搜索与音源',
+                      items: [
+                        '首页顶部搜索框支持歌曲 / 歌手 / 专辑；结果页可切换「单曲 / 专辑」与音源「酷狗 / 网易云」。',
+                        '网易云音源：免费全曲可直接播放与下载；VIP / 版权曲会明确提示原因，不会静默播放试听片段。',
+                      ],
+                    ),
+                    SizedBox(height: 10),
+                    _HelpCard(
+                      icon: Icons.download_rounded,
+                      title: '播放、音质与下载',
+                      items: [
+                        '默认音质在「设置 → 默认音质」选择；开启「智能音质」后播放失败会自动降级重试。',
+                        '下载：歌曲菜单（三个点）→ 下载，文件保存在 Download/KaMusic；可在下载管理中查看、删除。',
+                        '安全播放：拔耳机 / 断蓝牙会立即暂停并禁止外放；想重连自动续播请开启「连接新音频设备自动播放」。',
+                      ],
+                    ),
+                    SizedBox(height: 10),
+                    _HelpCard(
+                      icon: Icons.system_update_alt_rounded,
+                      title: '版本与更新',
+                      items: [
+                        '本应用为独立版本序列（1.x），「检查更新」读取本仓库 GitHub Releases；也可直接到 Releases 页下载最新 APK 覆盖安装。',
+                        '上游 KA Music 的历史更新日志见上游仓库 update.md。',
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
             if (_changelogLoaded && _versions.isNotEmpty) ...[
               SliverToBoxAdapter(
                 child: Padding(
@@ -385,6 +453,76 @@ class _InfoRow extends StatelessWidget {
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 使用帮助卡片：图标 + 标题 + 若干条目。
+class _HelpCard extends StatelessWidget {
+  const _HelpCard({
+    required this.icon,
+    required this.title,
+    required this.items,
+  });
+
+  final IconData icon;
+  final String title;
+  final List<String> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return LiquidGlassCard(
+      borderRadius: AppRadius.lg,
+      padding: const EdgeInsets.all(16),
+      enableTouchFlex: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 20, color: colorScheme.primary),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...items.map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7),
+                    child: Icon(
+                      Icons.circle,
+                      size: 5,
+                      color: colorScheme.primary.withValues(alpha: .8),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      item,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
