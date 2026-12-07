@@ -20,11 +20,11 @@ class AboutPage extends StatefulWidget {
 
   /// 本 fork 仓库：更新检查与发布页指向这里。
   static final Uri _forkRepositoryUri = Uri.parse(
-    'https://github.com/kane250/kgka_Music_hl',
+    'https://github.com/kane250/KaMusic',
   );
 
   static final Uri _releasesUri = Uri.parse(
-    'https://github.com/kane250/kgka_Music_hl/releases/latest',
+    'https://github.com/kane250/KaMusic/releases/latest',
   );
 
   final MusicApi api;
@@ -185,7 +185,7 @@ class _AboutPageState extends State<AboutPage> {
                     ),
                     _InfoLinkRow(
                       label: '本仓库',
-                      value: 'kane250/kgka_Music_hl',
+                      value: 'kane250/KaMusic',
                       onTap: () =>
                           _openLink(context, AboutPage._forkRepositoryUri),
                     ),

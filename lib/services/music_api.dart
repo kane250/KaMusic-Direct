@@ -490,7 +490,7 @@ class MusicApi {
     return AppVersionInfo.fromJson(json);
   }
 
-  /// 获取本 fork 仓库（kane250/kgka_Music_hl）最新的 GitHub Release。
+  /// 获取本 fork 仓库（kane250/KaMusic）最新的 GitHub Release。
   ///
   /// 独立版本序列的更新检查走这里，不再与上游服务端版本比较。
   /// 返回原始 Release JSON（无 Release 时 GitHub 返回 404，此处抛错由
@@ -498,7 +498,7 @@ class MusicApi {
   Future<Map<String, dynamic>?> latestForkRelease() async {
     final raw = await _client.getRawEnvelope(
       Uri.parse(
-        'https://api.github.com/repos/kane250/kgka_Music_hl/releases/latest',
+        'https://api.github.com/repos/kane250/KaMusic/releases/latest',
       ),
       headers: {'User-Agent': 'KaMusic-UpdateCheck'},
     );

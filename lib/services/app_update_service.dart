@@ -9,7 +9,7 @@ import 'music_api.dart';
 /// 更新检查服务。
 ///
 /// - [AppConfig.selfVersioned]（独立版本序列）时，检查本 fork 仓库
-///   `kane250/kgka_Music_hl` 的 GitHub Releases，与本地 1.x 序列比较；
+///   `kane250/KaMusic` 的 GitHub Releases，与本地 1.x 序列比较；
 /// - 否则沿用上游服务端版本接口。
 class AppUpdateService {
   AppUpdateService(this._api);

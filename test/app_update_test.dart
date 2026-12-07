@@ -19,7 +19,7 @@ void main() {
   Map<String, dynamic> release({
     required String tag,
     List<Map<String, dynamic>>? assets,
-    String htmlUrl = 'https://github.com/kane250/kgka_Music_hl/releases/tag/v1',
+    String htmlUrl = 'https://github.com/kane250/KaMusic/releases/tag/v1',
   }) =>
       {
         'tag_name': tag,
@@ -43,12 +43,12 @@ void main() {
             {
               'name': 'KaMusic_1.1.1_arm.apk',
               'browser_download_url':
-                  'https://github.com/kane250/kgka_Music_hl/releases/download/v1.1.1/arm.apk',
+                  'https://github.com/kane250/KaMusic/releases/download/v1.1.1/arm.apk',
             },
             {
               'name': 'KaMusic_1.1.1_arm64.apk',
               'browser_download_url':
-                  'https://github.com/kane250/kgka_Music_hl/releases/download/v1.1.1/arm64.apk',
+                  'https://github.com/kane250/KaMusic/releases/download/v1.1.1/arm64.apk',
             },
           ])),
     );
