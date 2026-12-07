@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KaMusic 服务端 API 说明</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { min-height: 100%; }
+body {
+  position: relative;
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", "Noto Sans SC", sans-serif;
+  color: #1f2d3d; line-height: 1.7; -webkit-font-smoothing: antialiased;
+  max-width: 880px; margin: 0 auto; padding: 40px 24px;
+  background: linear-gradient(160deg, #f8fafc 0%, #ffffff 45%, #cfe0f5 100%);
+  min-height: 100vh;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 45% 35% at 12% 8%, rgba(255,255,255,0.55) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 88% 90%, rgba(255,255,255,0.45) 0%, transparent 55%);
+}
+body > * { position: relative; z-index: 1; }
+.title {
+  position: relative; overflow: hidden; padding: 56px 40px; text-align: center;
+  background: linear-gradient(135deg, #1e3a5f 0%, #3b82f6 50%, #4f8ef7 100%);
+  color: #ffffff; border-radius: 16px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+}
+.title h1 { font-size: 28px; font-weight: 800; margin: 0 0 14px 0; letter-spacing: 1px; color: #ffffff; }
+.title .accent-line { width: 48px; height: 3px; background: rgba(255,255,255,0.85); margin: 0 auto 18px; border-radius: 2px; }
+.title p { font-size: 15px; color: rgba(255,255,255,0.85); margin: 0; line-height: 1.7; }
+h1.heading {
+  font-size: 26px; color: #0f1e33; margin: 36px 0 16px 0; font-weight: 700;
+  border-left: 4px solid #3b82f6; padding-left: 16px;
+}
+h2.heading {
+  font-size: 20px; color: #0f1e33; margin: 26px 0 12px; padding-bottom: 8px;
+  border-bottom: 2px solid #c9d6f3; font-weight: 600;
+}
+.paragraph { font-size: 15px; color: #1f2d3d; line-height: 1.8; margin: 0 0 16px 0; }
+.list { margin: 0 0 16px 0; padding-left: 24px; font-size: 15px; color: #1f2d3d; line-height: 1.8; }
+.list li { margin-bottom: 8px; }
+.list li::marker { color: #3b82f6; }
+.doc-section {
+  background: #ffffff; border-radius: 14px; padding: 20px 26px; margin: 0 0 16px 0;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+}
+.doc-section.alt { background: #e6edf6; box-shadow: none; }
+.callout {
+  margin: 0 0 16px 0; padding: 16px 24px; background: #e8f0fe;
+  border-left: 4px solid #3b82f6; border-radius: 8px;
+}
+.callout[data-variant="warning"] { background: #FFF3E0; border-left-color: #d97706; }
+.callout p { font-size: 15px; color: #1f2d3d; margin: 0; line-height: 1.8; }
+.table-wrap {
+  background: #ffffff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+  overflow: hidden; margin: 0 0 16px 0;
+}
+.table-caption {
+  padding: 12px 16px; background: linear-gradient(135deg, #c9d6f3, #e8f0fe); color: #0f1e33;
+  font-size: 14px; font-weight: 600; text-align: center; border-bottom: 1px solid #dbe4ef;
+}
+table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
+table.table thead th {
+  padding: 10px 12px; text-align: left; background: #c9d6f3; color: #0f1e33;
+  font-weight: 700; border-bottom: 2px solid #dbe4ef; word-break: break-word;
+}
+table.table tbody td { padding: 10px 12px; border-bottom: 1px solid #dbe4ef; color: #1f2d3d; word-break: break-word; vertical-align: top; }
+table.table tbody tr:last-child td { border-bottom: none; }
+table.table code, .paragraph code {
+  font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace; font-size: 12.5px;
+  background: #eef5ff; color: #2563eb; padding: 1px 5px; border-radius: 4px;
+}
+.code {
+  background: #1e293b; color: #e2e8f0; padding: 16px 24px; border-radius: 8px; font-size: 13px;
+  line-height: 1.6; overflow-x: auto; margin: 0 0 16px 0;
+  font-family: 'Cascadia Code', 'Fira Code', 'SF Mono', Consolas, monospace;
+}
+.card-grid { display: flex; gap: 16px; margin: 0 0 16px 0; }
+.card {
+  flex: 1; background: #ffffff; padding: 20px; border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06); border-top: 3px solid #3b82f6;
+}
+.card h3 { font-size: 17px; color: #0f1e33; margin: 0 0 8px 0; font-weight: 700; }
+.card p { font-size: 13.5px; color: #5b6b80; margin: 0; line-height: 1.7; }
+.end_page {
+  margin-top: 24px; padding: 48px 24px; text-align: center;
+  background: linear-gradient(135deg, #c9d6f3 0%, #e8f0fe 100%); border-radius: 16px;
+}
+.end_page h1 { font-size: 24px; color: #0f1e33; margin: 0 0 12px 0; font-weight: 800; }
+.end_page p { font-size: 14px; color: #5b6b80; margin: 0; line-height: 1.8; }
+@media screen and (max-width: 600px) {
+  body { padding: 16px !important; }
+  h1 { font-size: 22px !important; } h2 { font-size: 18px !important; }
+  .card-grid { flex-direction: column; }
+}
+@media print {
+  body { padding: 0 !important; margin: 0 !important; background: #f4f7fb; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body::before { display: none; }
+  .title, .end_page { border-radius: 0; box-shadow: none; }
+  .doc-section, .card, .table-wrap { box-shadow: none; border: 1px solid #dbe4ef; }
+  section { break-inside: auto !important; }
+}
+</style>
+</head>
+<body class="mode-doc" data-palette="ink-blue">
+
+<section class="title">
+  <h1>KaMusic 服务端 API 说明</h1>
+  <div class="accent-line"></div>
+  <p>music.api.hoilai.cn（酷狗系）· wyy.music.api.hoilai.cn（网易云系）<br>2026-12-07 实测 + 客户端源码整理</p>
+</section>
+
+<h1 class="heading">1. 服务概览</h1>
+<div class="table-wrap">
+  <table class="table" data-caption="服务概览">
+    <colgroup><col style="width:32%"><col style="width:44%"><col style="width:24%"></colgroup>
+    <thead><tr><th>主机</th><th>角色</th><th>鉴权</th></tr></thead>
+    <tbody>
+      <tr><td><code>music.api.hoilai.cn</code></td><td>酷狗系数据代理，40+ 接口（HTTP 自动 301 跳 HTTPS）</td><td>公共接口匿名可用；用户态接口与 <code>/song/url</code> 需登录会话</td></tr>
+      <tr><td><code>wyy.music.api.hoilai.cn</code></td><td>网易云系代理（NeteaseCloudMusicApi 风格，4 个接口）</td><td>全部免登录，与酷狗会话完全隔离</td></tr>
+      <tr><td><code>download.hoilai.cn</code></td><td>上游 APK 分发（<code>/apk/kgmusic/...</code>）</td><td>无</td></tr>
+    </tbody>
+  </table>
+</div>
+<aside class="callout" data-variant="warning"><p><code>music.api.haolai.cn</code>（少一个 i）无解析服务，为笔误域名。</p></aside>
+
+<h1 class="heading">2. 通用约定</h1>
+<div class="doc-section">
+  <ul class="list">
+    <li><strong>响应包络</strong>：多数接口返回 <code>{status, error_code, data, extra, total}</code>；部分接口直接返回裸数组（<code>/search</code>、<code>/album/songs</code>、<code>/privilege/lite</code> 等）。客户端 <code>ApiClient.unwrapData</code> 会剥掉顶层 <code>data</code> 字段。</li>
+    <li><strong>请求头</strong>（酷狗系，登录后）：<code>X-Kg-Session-Id</code>（token 或 sessionId）与 <code>t1</code>。</li>
+    <li><strong>会话滚动</strong>：服务端可在响应头 <code>x-kg-session-id</code> 下发新会话 ID，客户端自动记录。</li>
+    <li><strong>自动重试</strong>：连接超时与 5xx 指数退避（500ms、1s，共 2 次）；4xx 与格式异常不重试。</li>
+    <li><strong>错误风格三种并存</strong>：<code>{"status":0,"errorCode":50002}</code>、<code>{"errcode":20028,"error":"本次请求需要验证"}</code>、<code>{"error_code":30003,"errmsg":"rankid不存在"}</code>。</li>
+  </ul>
+</div>
+
+<h1 class="heading">3. 鉴权与登录流程</h1>
+<div class="table-wrap">
+  <table class="table" data-caption="登录流程">
+    <colgroup><col style="width:18%"><col style="width:38%"><col style="width:44%"></colgroup>
+    <thead><tr><th>步骤</th><th>接口</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>① 验证码</td><td><code>POST /captcha/sent</code>（body: mobile）</td><td>下发短信验证码</td></tr>
+      <tr><td>② 登录</td><td><code>POST /login/cellphone</code>（body: mobile, code, userId?）</td><td>返回 token/t1/userId；同一手机号多账号时返回 accounts 列表，需带 userId 重发选择</td></tr>
+      <tr><td>扫码登录</td><td><code>GET /login/qr/key</code> → <code>GET /login/qr/check?key=</code></td><td>取二维码 → 轮询状态</td></tr>
+      <tr><td>凭证刷新</td><td><code>POST /login/token</code>（query: token, userid）</td><td>刷新 token/t1</td></tr>
+      <tr><td>退出</td><td><code>POST /login/logout</code></td><td>—</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h1 class="heading">4. 酷狗系接口明细</h1>
+
+<h2 class="heading">4.1 搜索</h2>
+<div class="table-wrap">
+  <table class="table" data-caption="搜索接口">
+    <colgroup><col style="width:15%"><col style="width:10%"><col style="width:23%"><col style="width:52%"></colgroup>
+    <thead><tr><th>接口</th><th>方法</th><th>参数</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>/search</code></td><td>GET</td><td>keywords, page, pagesize, type</td><td>type=song：单曲数组（FileHash/SingerName/AlbumID/Duration/Bitrate…）；type=album：专辑数组；<strong>type=artist 不支持</strong>（实测 500/404）</td></tr>
+      <tr><td><code>/search/hot</code></td><td>GET</td><td>—</td><td>分组热搜：list[].keywords[]（keyword/reason/type/icon）</td></tr>
+      <tr><td><code>/search/suggest</code></td><td>GET</td><td>keywords</td><td>联想词：data[].RecordDatas[].HintInfo（含 Hot 热度）</td></tr>
+      <tr><td><code>/search/lyric</code></td><td>GET</td><td>keywords</td><td>歌词候选：candidates[].{id, accesskey} 供 /lyric 使用</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 class="heading">4.2 歌曲 / 专辑 / 歌手</h2>
+<div class="table-wrap">
+  <table class="table" data-caption="歌曲/专辑/歌手接口">
+    <colgroup><col style="width:16%"><col style="width:30%"><col style="width:54%"></colgroup>
+    <thead><tr><th>接口</th><th>参数</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>/song/url</code></td><td>hash, quality(128|320|flac), album_id, album_audio_id</td><td>播放直链解析；<strong>匿名一律 errcode:20028 需验证，须登录会话</strong></td></tr>
+      <tr><td><code>/privilege/lite</code></td><td>hash, album_id</td><td>歌曲权限/音质信息（数组）</td></tr>
+      <tr><td><code>/song/climax</code></td><td>hash</td><td>副歌区间：data[].{start_time, end_time}（毫秒）</td></tr>
+      <tr><td><code>/album/detail</code></td><td>id</td><td>专辑详情（简介/语言/发行）</td></tr>
+      <tr><td><code>/album/songs</code></td><td>id, page, pagesize</td><td>专辑曲目（audio_info.hash、album_info.cover），裸数组</td></tr>
+      <tr><td><code>/artist/detail</code></td><td>id</td><td>歌手资料（生日/头像/MV 数/拼音/专辑数）</td></tr>
+      <tr><td><code>/artist/audios</code></td><td>id, page, pagesize, sort=new</td><td>歌手作品分页，<strong>含 total + extra.page_total 分页元数据</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 class="heading">4.3 榜单 / 歌单 / 推荐</h2>
+<div class="table-wrap">
+  <table class="table" data-caption="榜单/歌单接口">
+    <colgroup><col style="width:20%"><col style="width:26%"><col style="width:54%"></colgroup>
+    <thead><tr><th>接口</th><th>参数</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>/rank/list</code></td><td>page</td><td>榜单列表（rankid/rankname/前三首预览）</td></tr>
+      <tr><td><code>/rank/audio</code></td><td>rankid, page, pagesize</td><td>榜单曲目分页（含 total）</td></tr>
+      <tr><td><code>/top/song</code></td><td>type, page</td><td>分类歌曲榜；<strong>type 必须传榜单真实 id（如 21608）</strong>，否则 30003</td></tr>
+      <tr><td><code>/top/playlist</code></td><td>category_id, page</td><td>歌单广场；category_id=0 有效，无效 id 返回空</td></tr>
+      <tr><td><code>/top/album</code></td><td>page, pagesize</td><td>新碟上架</td></tr>
+      <tr><td><code>/top/card</code></td><td>card_id</td><td>首页卡片装修配置（OlexpIds）</td></tr>
+      <tr><td><code>/playlist/detail</code></td><td>ids</td><td>歌单详情</td></tr>
+      <tr><td><code>/playlist/track/all</code></td><td>id, page, pagesize</td><td>歌单曲目；无效 id 返回 20010</td></tr>
+      <tr><td><code>/playlist/similar</code></td><td>ids</td><td>相似歌单</td></tr>
+      <tr><td><code>/recommend/songs</code></td><td>—</td><td>每日推荐（匿名可用，30 首）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 class="heading">4.4 歌词 / 评论 / 歌单操作</h2>
+<div class="table-wrap">
+  <table class="table" data-caption="歌词与评论接口">
+    <colgroup><col style="width:18%"><col style="width:32%"><col style="width:50%"></colgroup>
+    <thead><tr><th>接口</th><th>参数</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>/lyric</code></td><td>id, accesskey, fmt=krc, decode=true</td><td>rawContent / decodedContent（Base64 的 KRC）；<strong>decode 必须为 true，传 1 会 400</strong></td></tr>
+      <tr><td><code>/comment/music</code></td><td>mixsongid, page, pagesize</td><td>歌曲评论；mixsongid 不正确返回「参数错误」</td></tr>
+      <tr><td><code>POST /playlist/del</code></td><td>listid</td><td>删除自建歌单（需登录）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 class="heading">4.5 私人 FM / 电台</h2>
+<div class="table-wrap">
+  <table class="table" data-caption="电台接口">
+    <colgroup><col style="width:18%"><col style="width:42%"><col style="width:40%"></colgroup>
+    <thead><tr><th>接口</th><th>参数</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>/fm/class</code></td><td>—</td><td>电台分类（classid/fmname/多尺寸封面）</td></tr>
+      <tr><td><code>/fm/recommend</code></td><td>—</td><td>电台推荐</td></tr>
+      <tr><td><code>/fm/songs</code></td><td>fmid, type, offset, size</td><td>电台曲目</td></tr>
+      <tr><td><code>/fm/image</code></td><td>fmid</td><td>电台封面</td></tr>
+      <tr><td><code>/personal/fm</code></td><td>mode, songPoolId, hash, songid, playtime, action, isOverplay, remainSongCnt</td><td>私人 FM 拉取与行为反馈（需登录）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 class="heading">4.6 用户 / 云盘 / VIP / 其他</h2>
+<div class="table-wrap">
+  <table class="table" data-caption="用户与云盘接口">
+    <colgroup><col style="width:34%"><col style="width:30%"><col style="width:36%"></colgroup>
+    <thead><tr><th>接口</th><th>参数</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>/user/detail</code> · <code>/user/playlist</code> · <code>/user/vip/detail</code></td><td>page, pagesize（playlist）</td><td>用户资料 / 歌单 / VIP 状态（需登录）</td></tr>
+      <tr><td><code>/user/cloud</code> · <code>/user/cloud/url</code></td><td>page, pagesize；hash, ids, name</td><td>云盘歌曲列表与播放地址（需登录）</td></tr>
+      <tr><td><code>/youth/day/vip</code> · <code>/youth/day/vip/upgrade</code> · <code>/youth/month/vip/record</code></td><td>—</td><td>青春版 VIP 每日领取 / 升级 / 月度记录（需登录）</td></tr>
+      <tr><td><code>POST /listen/timeadd</code></td><td>—</td><td>上报听歌时长（需登录）</td></tr>
+      <tr><td><code>/mobile/app/versions/latest</code></td><td>platform=android</td><td>上游版本（3.4.0/340）；KaMusic 已改查本仓库 GitHub Releases</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h1 class="heading">5. 网易云系接口</h1>
+<div class="doc-section alt">
+  <p class="paragraph" style="text-indent:0;">wyy.music.api.hoilai.cn 全部免登录；客户端用独立通道（getRaw / getRawEnvelope）访问，<strong>不携带也不回写酷狗会话</strong>。</p>
+</div>
+<div class="table-wrap">
+  <table class="table" data-caption="网易云接口">
+    <colgroup><col style="width:16%"><col style="width:28%"><col style="width:56%"></colgroup>
+    <thead><tr><th>接口</th><th>参数</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>/search</code></td><td>keywords, limit, offset, type=1</td><td>检索（官方结构 result.songs[]：id/name/ar/al）</td></tr>
+      <tr><td><code>/song/detail</code></td><td>ids（逗号分隔）</td><td>批量详情；fee（0 免费 / 1 VIP / 4 购 Album / 8 无版权）是 VIP 角标数据源</td></tr>
+      <tr><td><code>/song/url</code></td><td>id, br(128000|320000|999000)</td><td>{code, data:[{id, url, br, size, md5, fee, freeTrialInfo}]}；免费曲返回 music.126.net CDN 直链；VIP/版权曲 url:null, code:404</td></tr>
+      <tr><td><code>/lyric</code></td><td>id</td><td>lrc.lyric / tlyric.lyric 原文与翻译</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h1 class="heading">6. 错误码速查</h1>
+<div class="table-wrap">
+  <table class="table" data-caption="错误码">
+    <colgroup><col style="width:14%"><col style="width:28%"><col style="width:58%"></colgroup>
+    <thead><tr><th>码</th><th>场景</th><th>含义 / 处理</th></tr></thead>
+    <tbody>
+      <tr><td><code>20028</code></td><td>/song/url</td><td>本次请求需要验证 → 需登录会话</td></tr>
+      <tr><td><code>20010</code></td><td>/playlist/track/all</td><td>get other list file fail → 歌单 id 无效/不可见</td></tr>
+      <tr><td><code>30003</code></td><td>/top/song</td><td>rankid 不存在 → type 应传榜单真实 id</td></tr>
+      <tr><td><code>50002</code></td><td>代理内部</td><td>上游 404 等内部错误（如 type=artist）</td></tr>
+      <tr><td>参数错误</td><td>/comment/music</td><td>mixsongid 不正确</td></tr>
+      <tr><td>HTTP 400</td><td>/lyric</td><td>decode 取值非法（须 true）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h1 class="heading">7. 注意事项</h1>
+<div class="doc-section">
+  <ul class="list">
+    <li><strong>分页元数据位置不统一</strong>：/artist/audios 有 total + extra.page_total；/top/playlist 只有 has_next；/search 无元数据。客户端采用三级判定：page_total → total → 回退「过滤前满页」。</li>
+    <li><strong>/song/url 是唯一硬性需登录的播放接口</strong>：匿名可搜索、浏览、取歌词，点播放才要求验证。</li>
+    <li>网易云代理响应不更新 ApiClient.sessionId（updateSession:false），避免污染酷狗登录态。</li>
+    <li>根路径无文档（404），本清单即唯一参考。</li>
+  </ul>
+</div>
+
+<h1 class="heading">8. 示例请求</h1>
+<pre class="code" data-lang="bash"><code>B=https://music.api.hoilai.cn
+
+curl "$B/search/hot"                                                  # 热搜
+curl "$B/search?keywords=%E6%99%B4%E5%A4%A9&page=1&amp;pagesize=2&amp;type=song"  # 搜索单曲
+curl "$B/artist/audios?id=3520&amp;page=1&amp;pagesize=30&amp;sort=new"             # 歌手作品分页
+curl "$B/song/climax?hash=DBC0207490EB51153EF933EF5A7E98E4"           # 副歌区间
+curl "$B/lyric?id=652770770&amp;accesskey=&lt;KEY&gt;&amp;fmt=krc&amp;decode=true"     # 歌词
+curl "https://wyy.music.api.hoilai.cn/song/url?id=&lt;ID&gt;&amp;br=128000"     # 网易云直链</code></pre>
+
+<h1 class="heading">9. 自部署 / 本地实现探讨</h1>
+<div class="card-grid" data-cols="3">
+  <div class="card"><h3>网易云侧自部署</h3><p>可行性高：接口形态与开源 NeteaseCloudMusicApi 一致，docker 一条命令可起。客户端 wyy host 目前硬编码，需改为可配置。</p></div>
+  <div class="card"><h3>酷狗侧自实现</h3><p>可行性中：公共接口社区有成熟逆向实现可参考；/song/url 的签名与 20028 验证、登录态是硬点，需自建适配层映射 40 个端点契约。</p></div>
+  <div class="card"><h3>本地曲库</h3><p>可行性高但范围有限：App 已支持本地/云盘来源；要在线目录体验需引入 Subsonic/Navidrome 类服务并适配协议。</p></div>
+</div>
+
+<section class="title end_page">
+  <h1>KaMusic API Documentation</h1>
+  <p>由 KaMusic 客户端源码与 2026-12-07 实测整理<br>上游字段微调请以服务端实际返回为准</p>
+</section>
+
+</body>
+</html>
