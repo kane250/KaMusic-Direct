@@ -1,5 +1,10 @@
 # KaMusic 更新日志（独立版本序列）
 
+## v1.1.0
+
+- 网易云服务地址支持自定义（设置 → 网络）：可指向自建 NeteaseCloudMusicApi，切换后无需重新编译；新增 `deploy/netease-api` 部署文件（docker compose + 说明）。
+- 新增服务端 API 说明文档（docs/api.md / docs/api.html）。
+
 ## v1.0.0
 
 - KaMusic 首个独立版本：基于上游 KA Music（umr-xiaomai/kgka_Music_hl）分支，感谢原作者与社区贡献者。

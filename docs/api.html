@@ -303,7 +303,7 @@ curl "https://wyy.music.api.hoilai.cn/song/url?id=&lt;ID&gt;&amp;br=128000"     
 
 <h1 class="heading">9. 自部署 / 本地实现探讨</h1>
 <div class="card-grid" data-cols="3">
-  <div class="card"><h3>网易云侧自部署</h3><p>可行性高：接口形态与开源 NeteaseCloudMusicApi 一致，docker 一条命令可起。客户端 wyy host 目前硬编码，需改为可配置。</p></div>
+  <div class="card"><h3>网易云侧自部署</h3><p>已支持（v1.1.0 起）：deploy/netease-api 一条命令自建 NeteaseCloudMusicApi；App「设置 → 网络 → 网易云服务地址」直接切换，无需重新编译。</p></div>
   <div class="card"><h3>酷狗侧自实现</h3><p>可行性中：公共接口社区有成熟逆向实现可参考；/song/url 的签名与 20028 验证、登录态是硬点，需自建适配层映射 40 个端点契约。</p></div>
   <div class="card"><h3>本地曲库</h3><p>可行性高但范围有限：App 已支持本地/云盘来源；要在线目录体验需引入 Subsonic/Navidrome 类服务并适配协议。</p></div>
 </div>

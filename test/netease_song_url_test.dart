@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kgka_music_hl/config/app_config.dart';
 import 'package:kgka_music_hl/core/api_client.dart';
 import 'package:kgka_music_hl/models/music_models.dart';
 import 'package:kgka_music_hl/services/music_api.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response jsonResponse(Object body) {
   return http.Response(
@@ -363,6 +365,33 @@ void main() {
 
       final full = await resolve({'start': 0, 'end': 0});
       expect(full.failure, NeteaseUrlFailure.none);
+    });
+
+    test('自定义网易云服务地址生效（指向自建 NeteaseCloudMusicApi）', () async {
+      SharedPreferences.setMockInitialValues({});
+      addTearDown(() => AppConfig.saveCustomWyyBaseUrl(null));
+      await AppConfig.saveCustomWyyBaseUrl('http://192.168.1.10:3000');
+
+      Uri? seen;
+      final api = apiWyy((uri) async {
+        seen = uri;
+        return jsonResponse({
+          'code': 200,
+          'data': [
+            {
+              'id': 347230,
+              'url': 'http://m802.music.126.net/custom-host.mp3',
+            },
+          ],
+        });
+      });
+
+      final result = await api.neteaseSongUrlDetailed(song);
+
+      expect(seen?.host, '192.168.1.10', reason: '应请求自建 wyy 服务');
+      expect(seen?.port, 3000);
+      expect(result.isSuccess, isTrue);
+      expect(result.playUrl!.url, contains('custom-host.mp3'));
     });
 
     test('接口失败码分类：-404 无版权 / 502 网络异常', () async {

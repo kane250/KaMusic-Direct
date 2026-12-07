@@ -513,6 +513,16 @@ class SettingsPage extends StatelessWidget {
                           : '默认：${AppConfig.defaultApiBaseUrl}',
                       onTap: () => _editApiBaseUrl(context),
                     ),
+                    _SettingsDivider(),
+                    _SettingsTile(
+                      icon: Icons.cloud_queue_rounded,
+                      iconColor: colorScheme.primary,
+                      title: '网易云服务地址',
+                      subtitle: AppConfig.hasCustomWyyBaseUrl
+                          ? AppConfig.customWyyBaseUrl
+                          : '默认：${AppConfig.defaultWyyBaseUrl}',
+                      onTap: () => _editWyyBaseUrl(context),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -772,6 +782,83 @@ class SettingsPage extends StatelessWidget {
       AppConfig.hasCustomBaseUrl
           ? '已切换到 ${AppConfig.customBaseUrl}，重启后生效'
           : '已恢复默认 API 地址，重启后生效',
+    );
+  }
+
+  /// 编辑网易云（wyy）服务地址：支持指向自建的 NeteaseCloudMusicApi。
+  Future<void> _editWyyBaseUrl(BuildContext context) async {
+    final controller = TextEditingController(
+      text: AppConfig.customWyyBaseUrl ?? '',
+    );
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('网易云服务地址'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '留空则使用默认地址；可填自建 NeteaseCloudMusicApi 的地址'
+                '（见 deploy/netease-api）',
+                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '默认：${AppConfig.defaultWyyBaseUrl}',
+                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  hintText: 'http://192.168.1.10:3000',
+                  labelText: 'Base URL',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            if (AppConfig.hasCustomWyyBaseUrl)
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(''),
+                child: Text(
+                  '恢复默认',
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+              child: const Text('保存'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result == null || !context.mounted) return;
+
+    await AppConfig.saveCustomWyyBaseUrl(result);
+    if (!context.mounted) return;
+
+    Toast.success(
+      AppConfig.hasCustomWyyBaseUrl
+          ? '已切换到 ${AppConfig.customWyyBaseUrl}，重启后生效'
+          : '已恢复默认网易云地址，重启后生效',
     );
   }
 

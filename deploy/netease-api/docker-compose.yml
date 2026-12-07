@@ -1,0 +1,13 @@
+services:
+  netease-api:
+    # 社区维护的 NeteaseCloudMusicApi 镜像（Express/Node，默认端口 3000）
+    image: binaryify/netease_cloud_music_api:latest
+    container_name: netease-api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

@@ -7,8 +7,8 @@ class AppConfig {
 
   /// 本 fork 的独立版本序列：`major.minor.patch` + 5 位构建号
   /// （major*10000 + minor*100 + patch），与上游 3.4.x 完全脱钩。
-  static const appVersion = '1.0.0';
-  static const appVersionCode = '10000';
+  static const appVersion = '1.1.0';
+  static const appVersionCode = '10100';
 
   /// 独立版本化构建：关闭上游更新检查，避免拿上游 3.4.x 与本 fork
   /// 的 1.x 比较而持续提示「发现新版本」。
@@ -16,6 +16,10 @@ class AppConfig {
 
   static const _defaultApiBaseUrl = 'https://music.api.hoilai.cn';
   static const _customBaseUrlKey = 'settings.custom_api_base_url';
+
+  /// 网易云系（wyy）默认服务地址；可自建 NeteaseCloudMusicApi 后替换。
+  static const _defaultWyyBaseUrl = 'https://wyy.music.api.hoilai.cn';
+  static const _customWyyBaseUrlKey = 'settings.custom_wyy_base_url';
 
   static const apiBaseUrl = String.fromEnvironment(
     'KA_MUSIC_API_BASE_URL',
@@ -84,6 +88,59 @@ class AppConfig {
 
   static Uri apiUri(String path, [Map<String, Object?> query = const {}]) {
     final base = Uri.parse(effectiveBaseUrl);
+    final cleanPath = path.startsWith('/') ? path.substring(1) : path;
+    final normalizedBasePath = base.path.endsWith('/')
+        ? base.path
+        : '${base.path}/';
+
+    return base.replace(
+      path: '$normalizedBasePath$cleanPath',
+      queryParameters: {
+        for (final entry in query.entries)
+          if (entry.value != null && entry.value.toString().isNotEmpty)
+            entry.key: entry.value.toString(),
+      },
+    );
+  }
+
+  // ===== 网易云（wyy）服务地址 =====
+  static String? _customWyyBaseUrl;
+
+  /// 生效的网易云服务地址（自定义优先）。
+  static String get effectiveWyyBaseUrl =>
+      _customWyyBaseUrl ?? _defaultWyyBaseUrl;
+
+  static bool get hasCustomWyyBaseUrl => _customWyyBaseUrl != null;
+
+  static String? get customWyyBaseUrl => _customWyyBaseUrl;
+
+  static String get defaultWyyBaseUrl => _defaultWyyBaseUrl;
+
+  /// 启动时从持久化存储恢复自定义 wyy 地址。
+  static Future<void> loadCustomWyyBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString(_customWyyBaseUrlKey);
+    if (stored != null && stored.trim().isNotEmpty) {
+      _customWyyBaseUrl = stored.trim();
+    }
+  }
+
+  /// 保存自定义 wyy 地址；传 null/空恢复默认。
+  static Future<void> saveCustomWyyBaseUrl(String? url) async {
+    final prefs = await SharedPreferences.getInstance();
+    final trimmed = url?.trim();
+    if (trimmed == null || trimmed.isEmpty || trimmed == _defaultWyyBaseUrl) {
+      _customWyyBaseUrl = null;
+      await prefs.remove(_customWyyBaseUrlKey);
+    } else {
+      _customWyyBaseUrl = trimmed;
+      await prefs.setString(_customWyyBaseUrlKey, trimmed);
+    }
+  }
+
+  /// 拼接网易云服务地址下的完整 URI（与 [apiUri] 同样的归一化规则）。
+  static Uri wyyUri(String path, [Map<String, Object?> query = const {}]) {
+    final base = Uri.parse(effectiveWyyBaseUrl);
     final cleanPath = path.startsWith('/') ? path.substring(1) : path;
     final normalizedBasePath = base.path.endsWith('/')
         ? base.path

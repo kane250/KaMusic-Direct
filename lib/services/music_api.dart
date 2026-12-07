@@ -1369,10 +1369,7 @@ class MusicApi {
 
     final dynamic raw;
     try {
-      final uri = Uri.parse('https://wyy.music.api.hoilai.cn').replace(
-        queryParameters: {'id': songId, 'br': '$br'},
-        path: '/song/url',
-      );
+      final uri = AppConfig.wyyUri('/song/url', {'id': songId, 'br': '$br'});
       // getRawEnvelope 保留 {code,data} 外层结构（才能读到失败码），
       // 且不写 ApiClient 的 session 状态：外部代理响应不会污染酷狗登录态。
       raw = await _client.getRawEnvelope(uri);
@@ -1511,7 +1508,8 @@ class MusicApi {
 
   /// 搜索网易云歌曲。
   ///
-  /// 使用独立的网易云 API（`wyy.music.api.hoilai.cn`）：
+  /// 使用独立的网易云 API（默认 `wyy.music.api.hoilai.cn`，可在设置中替换
+  /// 为自建的 NeteaseCloudMusicApi）：
   /// 1. 调用 `/search?keywords=xxx` 获取歌曲 ID 列表
   /// 2. 调用 `/song/detail?ids=id1,id2,...` 获取歌曲详情（名称、歌手、专辑、封面）
   Future<List<Song>> searchNetEaseSongs(
@@ -1519,12 +1517,10 @@ class MusicApi {
     int limit = 30,
     int offset = 0,
   }) async {
-    final baseUri = Uri.parse('https://wyy.music.api.hoilai.cn');
-
     // 1. 搜索获取歌曲 ID
-    final searchUri = baseUri.replace(
-      path: '/search',
-      queryParameters: {
+    final searchUri = AppConfig.wyyUri(
+      '/search',
+      {
         'keywords': keywords,
         'limit': '$limit',
         'offset': '$offset',
@@ -1545,9 +1541,9 @@ class MusicApi {
     if (ids.isEmpty) return const [];
 
     // 2. 批量获取歌曲详情
-    final detailUri = baseUri.replace(
-      path: '/song/detail',
-      queryParameters: {'ids': ids.join(',')},
+    final detailUri = AppConfig.wyyUri(
+      '/song/detail',
+      {'ids': ids.join(',')},
     );
     final detailResponse = await _client.getRaw(detailUri);
     final detailJson = asMap(detailResponse);
@@ -1592,10 +1588,7 @@ class MusicApi {
         : song.hash.replaceFirst('ne_', '');
     if (neteaseId.isEmpty) return const [];
     try {
-      final uri = Uri.parse('https://wyy.music.api.hoilai.cn').replace(
-        path: '/lyric',
-        queryParameters: {'id': neteaseId},
-      );
+      final uri = AppConfig.wyyUri('/lyric', {'id': neteaseId});
       final raw = await _client.getRaw(uri);
       final json = asMap(raw);
       final lrc = asString(asMap(json['lrc'])['lyric']);

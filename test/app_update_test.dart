@@ -39,16 +39,16 @@ void main() {
 
   test('更新的 Release 返回版本信息并优先 arm64 安装包', () async {
     final service = AppUpdateService(
-      _Api(() async => release(tag: 'v1.0.1', assets: [
+      _Api(() async => release(tag: 'v1.1.1', assets: [
             {
-              'name': 'KaMusic_1.0.1_arm.apk',
+              'name': 'KaMusic_1.1.1_arm.apk',
               'browser_download_url':
-                  'https://github.com/kane250/kgka_Music_hl/releases/download/v1.0.1/arm.apk',
+                  'https://github.com/kane250/kgka_Music_hl/releases/download/v1.1.1/arm.apk',
             },
             {
-              'name': 'KaMusic_1.0.1_arm64.apk',
+              'name': 'KaMusic_1.1.1_arm64.apk',
               'browser_download_url':
-                  'https://github.com/kane250/kgka_Music_hl/releases/download/v1.0.1/arm64.apk',
+                  'https://github.com/kane250/kgka_Music_hl/releases/download/v1.1.1/arm64.apk',
             },
           ])),
     );
@@ -56,17 +56,17 @@ void main() {
     final update = await service.checkForUpdate();
 
     expect(update, isNotNull);
-    expect(update!.versionName, '1.0.1');
-    expect(update.versionCode, 10001);
+    expect(update!.versionName, '1.1.1');
+    expect(update.versionCode, 10101);
     expect(update.downloadUrl, contains('arm64.apk'));
     expect(update.forceUpdate, isFalse);
   });
 
   test('与当前版本相同或更旧时不提示更新', () async {
-    final same = AppUpdateService(_Api(() async => release(tag: 'v1.0.0')));
+    final same = AppUpdateService(_Api(() async => release(tag: 'v1.1.0')));
     expect(await same.checkForUpdate(), isNull);
 
-    final older = AppUpdateService(_Api(() async => release(tag: 'v0.9.9')));
+    final older = AppUpdateService(_Api(() async => release(tag: 'v1.0.9')));
     expect(await older.checkForUpdate(), isNull);
   });
 
@@ -77,7 +77,7 @@ void main() {
     expect(await noTag.checkForUpdate(), isNull);
 
     final noAsset = AppUpdateService(
-      _Api(() async => release(tag: 'v1.1.0')),
+      _Api(() async => release(tag: 'v1.2.0')),
     );
     final update = await noAsset.checkForUpdate();
     expect(update, isNotNull);

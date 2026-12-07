@@ -31,6 +31,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LogService.instance.init();
   await AppConfig.loadCustomBaseUrl();
+  await AppConfig.loadCustomWyyBaseUrl();
 
   final client = ApiClient();
   final api = MusicApi(client);
