@@ -2,7 +2,8 @@
 
 ## v1.1.0
 
-- 网易云服务地址支持自定义（设置 → 网络）：可指向自建 NeteaseCloudMusicApi，切换后无需重新编译；新增 `deploy/netease-api` 部署文件（docker compose + 说明）。
+- 网易云服务地址支持自定义（设置 → 网络）：可指向自建 NeteaseCloudMusicApi，切换后无需重新编译；新增 `deploy/netease-api` 部署文件（docker compose + 说明 + 群晖 DS220+ 指引）。
+- 新增酷狗侧镜像部署 `deploy/kugou-mirror`（B 路线）：nginx 反代上游 + 公共接口分级缓存（歌词 24h / 榜单 30m / 搜索 5m），登录与 `/song/url` 透传；配合 App 已有「API 服务器地址」切换即用。
 - 新增服务端 API 说明文档（docs/api.md / docs/api.html）。
 
 ## v1.0.0
