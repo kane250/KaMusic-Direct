@@ -194,7 +194,7 @@ class AudioRouteMonitor {
     } catch (error) {
       // 获取失败保持 unknown：闸门对该平台不做路由拦截，
       // 行为退化为修复前的旧逻辑，不会更糟。
-      debugPrint('[KA Music][route] monitor start failed: $error');
+      debugPrint('[KaMusic][route] monitor start failed: $error');
     }
   }
 
@@ -205,7 +205,7 @@ class AudioRouteMonitor {
   /// 设备事件（added 确认/removed 剔除）驱动。
   void _handleBecomingNoisy() {
     if (_disposed) return;
-    debugPrint('[KA Music][route] becomingNoisy received');
+    debugPrint('[KaMusic][route] becomingNoisy received');
     _additionConfirm?.cancel();
     _emitAbandoned('becomingNoisy');
   }
@@ -213,7 +213,7 @@ class AudioRouteMonitor {
   void _handleDevicesChanged(AudioDevicesChangedEvent event) {
     if (_disposed) return;
     debugPrint(
-      '[KA Music][route] devicesChanged '
+      '[KaMusic][route] devicesChanged '
       'added=${event.devicesAdded.map((d) => d.type.name).join(',')} '
       'removed=${event.devicesRemoved.map((d) => d.type.name).join(',')}',
     );
@@ -253,7 +253,7 @@ class AudioRouteMonitor {
   void _applyRemoval(Set<String> removedIds) {
     final remaining = _current.externalDeviceIds.difference(removedIds);
     debugPrint(
-      '[KA Music][route] applyRemoval removed=${removedIds.join(',')} '
+      '[KaMusic][route] applyRemoval removed=${removedIds.join(',')} '
       'remaining=${remaining.length}',
     );
     final snapshot = AudioRouteSnapshot(
@@ -279,7 +279,7 @@ class AudioRouteMonitor {
     );
     if (_disposed) return;
     debugPrint(
-      '[KA Music][route] addition confirmed -> ${snapshot.short}',
+      '[KaMusic][route] addition confirmed -> ${snapshot.short}',
     );
     if (snapshot.known && snapshot.hasExternalOutput) {
       _changesController.add(AudioRouteChange(
@@ -314,7 +314,7 @@ class AudioRouteMonitor {
         await session.getDevices(),
       );
       if (_disposed) return _current;
-      debugPrint('[KA Music][route] refresh -> ${snapshot.short}');
+      debugPrint('[KaMusic][route] refresh -> ${snapshot.short}');
       _current = snapshot;
       _changesController.add(AudioRouteChange(
         snapshot: snapshot,
@@ -323,7 +323,7 @@ class AudioRouteMonitor {
       ));
       return snapshot;
     } catch (error) {
-      debugPrint('[KA Music][route] refresh failed: $error');
+      debugPrint('[KaMusic][route] refresh failed: $error');
       return _current;
     }
   }

@@ -1258,12 +1258,12 @@ class MusicApi {
       'type': 'song',
     });
     if (kDebugMode) {
-      debugPrint('[KA Music][search] keywords="$keywords"');
-      debugPrint('[KA Music][search] raw type: ${raw.runtimeType}');
+      debugPrint('[KaMusic][search] keywords="$keywords"');
+      debugPrint('[KaMusic][search] raw type: ${raw.runtimeType}');
       if (raw is List) {
-        debugPrint('[KA Music][search] list length: ${raw.length}');
+        debugPrint('[KaMusic][search] list length: ${raw.length}');
       } else if (raw is Map) {
-        debugPrint('[KA Music][search] map keys: ${raw.keys.toList()}');
+        debugPrint('[KaMusic][search] map keys: ${raw.keys.toList()}');
       }
     }
     // API returns either a plain array or { songs: [...] }
@@ -1368,7 +1368,7 @@ class MusicApi {
     final root = raw is Map ? asMap(raw) : const <String, dynamic>{};
     final code = asInt(root['code'] ?? root['status']);
     if (code != null && code != 200) {
-      debugPrint('[KA Music][netease] song/url code=$code');
+      debugPrint('[KaMusic][netease] song/url code=$code');
       return NeteaseSongUrlResult.failure(
         code == 404 || code == -404
             ? NeteaseUrlFailure.unavailable
@@ -1384,7 +1384,7 @@ class MusicApi {
       );
     }
     if (dataRaw is! List) {
-      debugPrint('[KA Music][netease] malformed data type: ${dataRaw.runtimeType}');
+      debugPrint('[KaMusic][netease] malformed data type: ${dataRaw.runtimeType}');
       return const NeteaseSongUrlResult.failure(
         NeteaseUrlFailure.invalidResponse,
       );
@@ -1395,7 +1395,7 @@ class MusicApi {
       );
     }
     if (dataRaw.first is! Map) {
-      debugPrint('[KA Music][netease] malformed item type');
+      debugPrint('[KaMusic][netease] malformed item type');
       return const NeteaseSongUrlResult.failure(
         NeteaseUrlFailure.invalidResponse,
       );
@@ -1407,13 +1407,13 @@ class MusicApi {
     final rawId = item['id'];
     final itemId = asInt(rawId);
     if (rawId == null || itemId == null || itemId <= 0) {
-      debugPrint('[KA Music][netease] missing/invalid id: $rawId');
+      debugPrint('[KaMusic][netease] missing/invalid id: $rawId');
       return const NeteaseSongUrlResult.failure(
         NeteaseUrlFailure.invalidResponse,
       );
     }
     if (itemId.toString() != songId) {
-      debugPrint('[KA Music][netease] id mismatch $itemId != $songId');
+      debugPrint('[KaMusic][netease] id mismatch $itemId != $songId');
       return const NeteaseSongUrlResult.failure(
         NeteaseUrlFailure.invalidResponse,
       );
@@ -1433,7 +1433,7 @@ class MusicApi {
     }
     final url = _trustedNeteaseUrl(rawUrl);
     if (url == null) {
-      debugPrint('[KA Music][netease] reject untrusted url: $rawUrl');
+      debugPrint('[KaMusic][netease] reject untrusted url: $rawUrl');
       return const NeteaseSongUrlResult.failure(
         NeteaseUrlFailure.invalidResponse,
       );
@@ -2368,7 +2368,7 @@ void _debugLyricLog(String message) {
   if (!AppConfig.debugLyrics || !kDebugMode) {
     return;
   }
-  debugPrint('[KA Music][lyrics] $message');
+  debugPrint('[KaMusic][lyrics] $message');
 }
 
 void _debugLyricLogObject(String label, Object? value) {
@@ -2383,13 +2383,13 @@ void _debugLyricContent(String label, String content) {
   if (!AppConfig.debugLyrics || !kDebugMode) {
     return;
   }
-  debugPrint('[KA Music][lyrics] ==== $label ====');
+  debugPrint('[KaMusic][lyrics] ==== $label ====');
   const chunkSize = 1800;
   for (var start = 0; start < content.length; start += chunkSize) {
     final end = (start + chunkSize).clamp(0, content.length);
     debugPrint(content.substring(start, end));
   }
-  debugPrint('[KA Music][lyrics] ==== end $label ====');
+  debugPrint('[KaMusic][lyrics] ==== end $label ====');
 }
 
 void _debugPlaylistLogObject(String label, Object? value) {
@@ -2397,13 +2397,13 @@ void _debugPlaylistLogObject(String label, Object? value) {
     return;
   }
   final text = const JsonEncoder.withIndent('  ').convert(value);
-  debugPrint('[KA Music][playlists] ==== $label ====');
+  debugPrint('[KaMusic][playlists] ==== $label ====');
   const chunkSize = 1800;
   for (var start = 0; start < text.length; start += chunkSize) {
     final end = (start + chunkSize).clamp(0, text.length);
     debugPrint(text.substring(start, end));
   }
-  debugPrint('[KA Music][playlists] ==== end $label ====');
+  debugPrint('[KaMusic][playlists] ==== end $label ====');
 }
 
 void _debugArtistLogObject(String label, Object? value) {
@@ -2411,13 +2411,13 @@ void _debugArtistLogObject(String label, Object? value) {
     return;
   }
   final text = const JsonEncoder.withIndent('  ').convert(value);
-  debugPrint('[KA Music][artist] ==== $label ====');
+  debugPrint('[KaMusic][artist] ==== $label ====');
   const chunkSize = 1800;
   for (var start = 0; start < text.length; start += chunkSize) {
     final end = (start + chunkSize).clamp(0, text.length);
     debugPrint(text.substring(start, end));
   }
-  debugPrint('[KA Music][artist] ==== end $label ====');
+  debugPrint('[KaMusic][artist] ==== end $label ====');
 }
 
 

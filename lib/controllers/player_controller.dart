@@ -727,7 +727,7 @@ class PlayerController extends ChangeNotifier {
     final intentSerial = _playbackIntentSerial;
     final requestSerial = _beginSourceChange(playbackIntent: intentSerial);
     debugPrint(
-      '[KA Music][playback] request=$requestSerial begin '
+      '[KaMusic][playback] request=$requestSerial begin '
       'incomingQueue=${queue?.length ?? 0}',
     );
     final isPlayingWithinCurrentQueue =
@@ -802,12 +802,12 @@ class PlayerController extends ChangeNotifier {
       String url;
       String? networkUrl;
       debugPrint(
-        '[KA Music][playback] request=$requestSerial local-lookup begin',
+        '[KaMusic][playback] request=$requestSerial local-lookup begin',
       );
       final local = await downloadController?.localPathFor(song, audioQuality);
       if (requestSerial != _playRequestSerial) return;
       debugPrint(
-        '[KA Music][playback] request=$requestSerial local-lookup complete '
+        '[KaMusic][playback] request=$requestSerial local-lookup complete '
         'found=${local != null}',
       );
       if (local != null) {
@@ -816,12 +816,12 @@ class PlayerController extends ChangeNotifier {
         url = song.id;
       } else {
         debugPrint(
-          '[KA Music][playback] request=$requestSerial url-resolve begin',
+          '[KaMusic][playback] request=$requestSerial url-resolve begin',
         );
         final playUrl = await _resolvePlayUrl(song);
         if (requestSerial != _playRequestSerial) return;
         debugPrint(
-          '[KA Music][playback] request=$requestSerial url-resolve complete '
+          '[KaMusic][playback] request=$requestSerial url-resolve complete '
           'empty=${playUrl.url.isEmpty}',
         );
         if (playUrl.url.isEmpty) {
@@ -841,12 +841,12 @@ class PlayerController extends ChangeNotifier {
       // setUrl/setAudioSource 不能并发执行。快速点击“下一曲”时，让已经开始的
       // 音源切换先安全结束，再由最后一次请求接管，避免旧请求反向覆盖新歌曲。
       debugPrint(
-        '[KA Music][playback] request=$requestSerial source-queue enter',
+        '[KaMusic][playback] request=$requestSerial source-queue enter',
       );
       await _serializeSourceChange(() async {
         if (requestSerial != _playRequestSerial) return;
         debugPrint(
-          '[KA Music][playback] request=$requestSerial source-load begin',
+          '[KaMusic][playback] request=$requestSerial source-load begin',
         );
         await _audioHandler.loadSong(
           song: song,
@@ -856,7 +856,7 @@ class PlayerController extends ChangeNotifier {
         );
         if (requestSerial != _playRequestSerial) return;
         debugPrint(
-          '[KA Music][playback] request=$requestSerial source-loaded '
+          '[KaMusic][playback] request=$requestSerial source-loaded '
           'local=${networkUrl == null}',
         );
 
@@ -876,7 +876,7 @@ class PlayerController extends ChangeNotifier {
         unawaited(_applyEqualizer());
         unawaited(_applyBassBoost());
         debugPrint(
-          '[KA Music][playback] request=$requestSerial started '
+          '[KaMusic][playback] request=$requestSerial started '
           'playing=${audioPlayer.playing} '
           'state=${audioPlayer.processingState.name}',
         );
@@ -891,7 +891,7 @@ class PlayerController extends ChangeNotifier {
       });
     } catch (error) {
       if (requestSerial != _playRequestSerial) return;
-      debugPrint('[KA Music][playback] request=$requestSerial failed: $error');
+      debugPrint('[KaMusic][playback] request=$requestSerial failed: $error');
       errorMessage = error.toString();
       unawaited(_enginePause());
       notifyListeners();
@@ -950,7 +950,7 @@ class PlayerController extends ChangeNotifier {
     final decision = _guard.decide(origin, _currentRouteSnapshot());
     if (decision != PlayDecision.allow) {
       debugPrint(
-        '[KA Music][gate] ${origin.name} -> ${decision.name} '
+        '[KaMusic][gate] ${origin.name} -> ${decision.name} '
         'route=${_currentRouteSnapshot().short} guard=$_guard',
       );
       return;
@@ -1099,7 +1099,7 @@ class PlayerController extends ChangeNotifier {
         );
         if (retryUrl.url.isNotEmpty) {
           debugPrint(
-            '[KA Music][smart-quality] ${audioQuality.badge} 失败，'
+            '[KaMusic][smart-quality] ${audioQuality.badge} 失败，'
             '已降级为 ${fallback.badge}',
           );
           return retryUrl;
@@ -2024,7 +2024,7 @@ class PlayerController extends ChangeNotifier {
     } catch (error) {
       // AudioSession 不可用（桌面平台等）：记录日志并保持 guard 的
       // unknown 路由策略，不再静默丢弃（B8）。
-      debugPrint('[KA Music][audio] setup listeners failed: $error');
+      debugPrint('[KaMusic][audio] setup listeners failed: $error');
     }
   }
 
@@ -2046,7 +2046,7 @@ class PlayerController extends ChangeNotifier {
   ///
   /// becomingNoisy 快通道与设备移除兜底通道共用；重复触发幂等。
   void _handleRouteAbandoned(String source) {
-    debugPrint('[KA Music][gate] route abandoned ($source)');
+    debugPrint('[KaMusic][gate] route abandoned ($source)');
     final route = _currentRouteSnapshot();
     if (autoPauseOnDeviceDisconnect) {
       // 断开即暂停（默认开启）：立即停下并记录「因断连暂停」。
@@ -2088,9 +2088,9 @@ class PlayerController extends ChangeNotifier {
   ///    修复旧实现「设备出现≠路由生效/SCO 输入也触发」的缺陷；
   /// 3. 车机歌词公告：设备就绪后主动刷新（#161）。
   void _handleRouteReady(AudioRouteChange change) {
-    debugPrint('[KA Music][gate] route ready -> ${change.snapshot.short}');
+    debugPrint('[KaMusic][gate] route ready -> ${change.snapshot.short}');
     final disconnectResolved = _guard.recordRouteReady(change.snapshot);
-    debugPrint('[KA Music][gate] routeReady resolved=$disconnectResolved');
+    debugPrint('[KaMusic][gate] routeReady resolved=$disconnectResolved');
 
     // 断连暂停后的自动续播（含 B4 的 deferred 唤醒）。
     if (disconnectResolved &&
@@ -2146,14 +2146,14 @@ class PlayerController extends ChangeNotifier {
     // 原本就在扬声器上被系统停掉，不能归因为断连（否则会误禁后续自动播放）。
     final routeBefore = _currentRouteSnapshot();
     final intentSerial = _playbackIntentSerial;
-    debugPrint('[KA Music][gate] unexpected engine pause; probing route');
+    debugPrint('[KaMusic][gate] unexpected engine pause; probing route');
     final snapshot = await _routeMonitor.refresh();
     // 异步查询期间可能已开始新播放/自然播完/已有归因：放弃本次判定。
     if (intentSerial != _playbackIntentSerial ||
         audioPlayer.playing ||
         audioPlayer.processingState == ProcessingState.completed ||
         _guard.lastPause != null) {
-      debugPrint('[KA Music][gate] pause probe superseded; skip');
+      debugPrint('[KaMusic][gate] pause probe superseded; skip');
       return;
     }
     final lostExternal = routeBefore.known &&
@@ -2162,7 +2162,7 @@ class PlayerController extends ChangeNotifier {
         !snapshot.hasExternalOutput;
     if (lostExternal) {
       debugPrint(
-        '[KA Music][gate] route lost external output '
+        '[KaMusic][gate] route lost external output '
         '(${routeBefore.short} -> ${snapshot.short}) -> disconnect hold',
       );
       _cancelAutomaticResume();
@@ -2170,7 +2170,7 @@ class PlayerController extends ChangeNotifier {
       _persistDisconnectPause(true);
     } else {
       debugPrint(
-        '[KA Music][gate] unexpected pause, route=${routeBefore.short}'
+        '[KaMusic][gate] unexpected pause, route=${routeBefore.short}'
         ' -> ${snapshot.short} (no action)',
       );
     }
@@ -2206,7 +2206,7 @@ class PlayerController extends ChangeNotifier {
       SharedPreferences.getInstance()
           .then((prefs) => prefs.setBool(_disconnectPauseKey, paused))
           .catchError((Object error) {
-            debugPrint('[KA Music][gate] persist disconnect failed: $error');
+            debugPrint('[KaMusic][gate] persist disconnect failed: $error');
             return false;
           }),
     );
@@ -2258,7 +2258,7 @@ class PlayerController extends ChangeNotifier {
     try {
       await audioPlayer.setVolume(target);
     } catch (error) {
-      debugPrint('[KA Music][playback] set volume failed: $error');
+      debugPrint('[KaMusic][playback] set volume failed: $error');
     }
   }
 
@@ -2859,7 +2859,7 @@ class PlayerController extends ChangeNotifier {
     // 与系统媒体入口会在扬声器上放行（B6 的跨重启语义）。
     if (prefs.getBool(_disconnectPauseKey) ?? false) {
       _guard.recordPause(PauseCause.disconnect, _currentRouteSnapshot());
-      debugPrint('[KA Music][gate] restored disconnect hold from disk');
+      debugPrint('[KaMusic][gate] restored disconnect hold from disk');
     }
     _audioHandler.setBluetoothLyricsTitleSync(
       bluetoothLyricsEnabled && bluetoothLyricsTitleSyncEnabled,
@@ -3091,7 +3091,7 @@ class PlayerController extends ChangeNotifier {
       await prefs.remove(_pendingListenTimeKey);
     } catch (error) {
       // 服务端失败不影响本地统计，只记录日志
-      debugPrint('[KA Music][listen-time] report failed: $error');
+      debugPrint('[KaMusic][listen-time] report failed: $error');
     } finally {
       _isReportingListenTime = false;
     }
@@ -3687,7 +3687,7 @@ class PlayerController extends ChangeNotifier {
       playbackIntent: autoPlay ? intentSerial : null,
     );
     debugPrint(
-      '[KA Music][playback] restore-request=$requestSerial begin '
+      '[KaMusic][playback] restore-request=$requestSerial begin '
       'autoPlay=$autoPlay',
     );
     climax = null;
@@ -3752,7 +3752,7 @@ class PlayerController extends ChangeNotifier {
       });
     } catch (e) {
       if (requestSerial == _playRequestSerial) {
-        debugPrint('[KA Music] Failed to prepare restored song: $e');
+        debugPrint('[KaMusic] Failed to prepare restored song: $e');
       }
     } finally {
       _finishSourceChange(requestSerial);

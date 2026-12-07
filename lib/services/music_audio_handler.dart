@@ -333,7 +333,7 @@ class MusicAudioHandler extends BaseAudioHandler
       final decision = gate(origin);
       if (decision != PlayDecision.allow) {
         debugPrint(
-          '[KA Music][gate] handler.play(${origin.name}) -> ${decision.name}',
+          '[KaMusic][gate] handler.play(${origin.name}) -> ${decision.name}',
         );
         return;
       }
@@ -356,7 +356,7 @@ class MusicAudioHandler extends BaseAudioHandler
       if (sessionId != _playSessionId) return;
       try {
         debugPrint(
-          '[KA Music][playback] start-attempt=${attempt + 1} '
+          '[KaMusic][playback] start-attempt=${attempt + 1} '
           'state=${audioPlayer.processingState.name}',
         );
         if (isMobileOrMac) {
@@ -365,7 +365,7 @@ class MusicAudioHandler extends BaseAudioHandler
             await session.setActive(true);
           } catch (e) {
             debugPrint(
-              '[KA Music][playback] audio session setActive failed: $e',
+              '[KaMusic][playback] audio session setActive failed: $e',
             );
           }
         }
@@ -392,7 +392,7 @@ class MusicAudioHandler extends BaseAudioHandler
 
         if (audioPlayer.playing) {
           debugPrint(
-            '[KA Music][playback] start-attempt=${attempt + 1} stable',
+            '[KaMusic][playback] start-attempt=${attempt + 1} stable',
           );
           return;
         }
@@ -401,7 +401,7 @@ class MusicAudioHandler extends BaseAudioHandler
         if (sessionId != _playSessionId) return;
         lastError = error;
         debugPrint(
-          '[KA Music][playback] start-attempt=${attempt + 1} failed: $error',
+          '[KaMusic][playback] start-attempt=${attempt + 1} failed: $error',
         );
       }
 

@@ -180,11 +180,11 @@ class PlaybackGuard extends ChangeNotifier {
       // 当成「用户暂停」。若已建立断连挂起，直接忽略。
       if (_lastPause == PauseCause.disconnect) {
         debugPrint(
-          '[KA Music][gate] user pause ignored (disconnect hold active)',
+          '[KaMusic][gate] user pause ignored (disconnect hold active)',
         );
         return;
       }
-      debugPrint('[KA Music][gate] pause recorded: user');
+      debugPrint('[KaMusic][gate] pause recorded: user');
       _resumeAfterInterruption = false;
       _lastPause = cause;
       _lastPauseRecordedAt = now;
@@ -206,7 +206,7 @@ class PlaybackGuard extends ChangeNotifier {
               const Duration(seconds: 5);
       if (_lastPause == PauseCause.user && !recentUserPause) {
         debugPrint(
-          '[KA Music][gate] disconnect ignored (real user pause)',
+          '[KaMusic][gate] disconnect ignored (real user pause)',
         );
         return;
       }
@@ -224,7 +224,7 @@ class PlaybackGuard extends ChangeNotifier {
       if (!preserveInterruptionRoute) {
         _routeAtPause = currentRoute;
       }
-      debugPrint('[KA Music][gate] pause recorded: disconnect');
+      debugPrint('[KaMusic][gate] pause recorded: disconnect');
       notifyListeners();
       return;
     }
@@ -234,7 +234,7 @@ class PlaybackGuard extends ChangeNotifier {
       _lastPause = cause;
       _lastPauseRecordedAt = now;
       _routeAtPause = currentRoute;
-      debugPrint('[KA Music][gate] pause recorded: $cause');
+      debugPrint('[KaMusic][gate] pause recorded: $cause');
       notifyListeners();
     }
   }
@@ -299,7 +299,7 @@ class PlaybackGuard extends ChangeNotifier {
   PlayDecision decide(PlayOrigin origin, AudioRouteSnapshot route) {
     final decision = _decide(origin, route);
     debugPrint(
-      '[KA Music][gate] decide(${origin.name}, ${route.short}) '
+      '[KaMusic][gate] decide(${origin.name}, ${route.short}) '
       '-> ${decision.name} (focus=$_focus, lastPause=$_lastPause)',
     );
     return decision;

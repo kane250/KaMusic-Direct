@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config/app_config.dart';
 import '../models/app_version.dart';
 import 'music_api.dart';
 
@@ -10,6 +11,8 @@ class AppUpdateService {
   final MusicApi _api;
 
   static bool get isSupportedPlatform {
+    // 独立版本序列的 fork 不检查上游发布：两套版本号不可比较。
+    if (AppConfig.selfVersioned) return false;
     return !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   }
 

@@ -3,9 +3,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppConfig {
   const AppConfig._();
 
-  static const appName = 'KA Music';
-  static const appVersion = '3.4.1';
-  static const appVersionCode = '341';
+  static const appName = 'KaMusic';
+
+  /// 本 fork 的独立版本序列：`major.minor.patch` + 5 位构建号
+  /// （major*10000 + minor*100 + patch），与上游 3.4.x 完全脱钩。
+  static const appVersion = '1.0.0';
+  static const appVersionCode = '10000';
+
+  /// 独立版本化构建：关闭上游更新检查，避免拿上游 3.4.x 与本 fork
+  /// 的 1.x 比较而持续提示「发现新版本」。
+  static const selfVersioned = true;
 
   static const _defaultApiBaseUrl = 'https://music.api.hoilai.cn';
   static const _customBaseUrlKey = 'settings.custom_api_base_url';
@@ -23,7 +30,7 @@ class AppConfig {
   // ===== 缓存与下载配置 =====
   /// 数据缓存目录名 / 下载目录名 / 播放缓存目录名
   static const cacheDirName = 'ka_music_cache';
-  static const downloadDirName = 'KA Music';
+  static const downloadDirName = 'KaMusic';
   static const playCacheDirName = 'ka_music_play_cache';
 
   /// 数据缓存 TTL（分级）
