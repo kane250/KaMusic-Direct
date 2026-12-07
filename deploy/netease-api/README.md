@@ -4,6 +4,8 @@ KaMusic 的网易云音源默认走 `wyy.music.api.hoilai.cn`。本目录提供�
 [NeteaseCloudMusicApi](https://gitcode.com/gh_mirrors/ne/NeteaseCloudMusicApi)（Node/Express，开源）的自建部署，
 配合 App 内「设置 → 网络 → 网易云服务地址」即可整体切换，无需重新编译。
 
+> **群晖 NAS 部署**：见 [synology-ds220.md](synology-ds220.md)（DSM 7.x / Container Manager 专用指引）。
+
 ## 1. 启动
 
 ```bash
