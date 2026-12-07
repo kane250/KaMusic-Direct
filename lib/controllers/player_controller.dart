@@ -3524,9 +3524,7 @@ class PlayerController extends ChangeNotifier {
     }
 
     // 兼容旧版本的分散字段（升级后首次启动）。
-    if (modeName == null) {
-      modeName = prefs.getString(_playbackModeKey);
-    }
+    modeName ??= prefs.getString(_playbackModeKey);
     if (restoredQueue.isEmpty) {
       final queueJson = prefs.getString(_queueKey);
       if (queueJson != null && queueJson.isNotEmpty) {

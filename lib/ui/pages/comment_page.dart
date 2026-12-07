@@ -691,8 +691,8 @@ class _ZoomableCommentImageState extends State<_ZoomableCommentImage> {
     const scale = 2.5;
     final position = details.localPosition;
     _transformController.value = Matrix4.identity()
-      ..translate(-position.dx * (scale - 1), -position.dy * (scale - 1))
-      ..scale(scale);
+      ..translateByDouble(-position.dx * (scale - 1), -position.dy * (scale - 1), 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1);
   }
 
   @override
