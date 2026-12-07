@@ -18,6 +18,15 @@ class AboutPage extends StatefulWidget {
     'https://github.com/umr-xiaomai/kgka_Music_hl',
   );
 
+  /// 本 fork 仓库：更新检查与发布页指向这里。
+  static final Uri _forkRepositoryUri = Uri.parse(
+    'https://github.com/kane250/kgka_Music_hl',
+  );
+
+  static final Uri _releasesUri = Uri.parse(
+    'https://github.com/kane250/kgka_Music_hl/releases/latest',
+  );
+
   final MusicApi api;
 
   @override
@@ -60,6 +69,13 @@ class _AboutPageState extends State<AboutPage> {
     }
   }
 
+  Future<void> _openLink(BuildContext context, Uri uri) async {
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened) {
+      Toast.error('无法打开链接');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -97,9 +113,21 @@ class _AboutPageState extends State<AboutPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '一个专注播放体验的音乐应用。',
+                    '基于开源项目 KA Music 分支，专注播放体验。',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    child: Text(
+                      'Fork 自 umr-xiaomai/kgka_Music_hl，感谢原作者小埋-XiaoMai'
+                      '与所有社区贡献者的开源精神。',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -142,7 +170,7 @@ class _AboutPageState extends State<AboutPage> {
                     const _InfoRow(label: '当前版本', value: AppConfig.appVersion),
                     const _InfoRow(
                       label: '作者',
-                      value: '小埋-XiaoMai，其他Github开发者',
+                      value: '小埋-XiaoMai 及社区开发者（上游）',
                     ),
                     _InfoRow(
                       label: '服务地址',
@@ -151,9 +179,22 @@ class _AboutPageState extends State<AboutPage> {
                           : AppConfig.apiBaseUrl,
                     ),
                     _InfoLinkRow(
-                      label: 'GitHub',
+                      label: '上游项目',
                       value: 'umr-xiaomai/kgka_Music_hl',
                       onTap: () => _openRepository(context),
+                    ),
+                    _InfoLinkRow(
+                      label: '本仓库',
+                      value: 'kane250/kgka_Music_hl',
+                      onTap: () =>
+                          _openLink(context, AboutPage._forkRepositoryUri),
+                    ),
+                    _InfoLinkRow(
+                      label: '更新来源',
+                      value: AppConfig.selfVersioned
+                          ? 'GitHub Releases（本仓库）'
+                          : '上游服务端',
+                      onTap: () => _openLink(context, AboutPage._releasesUri),
                     ),
                   ],
                 ),
