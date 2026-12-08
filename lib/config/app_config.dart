@@ -7,8 +7,8 @@ class AppConfig {
 
   /// 本 fork 的独立版本序列：`major.minor.patch` + 5 位构建号
   /// （major*10000 + minor*100 + patch），与上游 3.4.x 完全脱钩。
-  static const appVersion = '1.4.0';
-  static const appVersionCode = '10400';
+  static const appVersion = '1.4.1';
+  static const appVersionCode = '10401';
 
   /// 独立版本化构建：关闭上游更新检查，避免拿上游 3.4.x 与本 fork
   /// 的 1.x 比较而持续提示「发现新版本」。
