@@ -1,5 +1,10 @@
 # KaMusic 更新日志（独立版本序列）
 
+## v1.3.2
+
+- 小部件播放/暂停/上一首/下一首图标改用系统媒体通知同源 AOSP 图标（audio_service 官方资源）。
+- 收藏角标完全外置于 CD 唱片与进度环（MiniPlayer 与首页导航唱片两处），零重叠、零遮挡，间隙约 12px。
+
 ## v1.3.1
 
 - 修复：会话内自然播完一首歌后，断连兜底与来电自动恢复失效的问题（合入上游复审修复 markPlaybackStarted：起播确认后清除 completion/interruption 陈旧归因，cherry-pick 自 umr-xiaomai 评审提交）。
