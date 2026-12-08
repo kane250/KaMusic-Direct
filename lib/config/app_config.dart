@@ -7,8 +7,8 @@ class AppConfig {
 
   /// 本 fork 的独立版本序列：`major.minor.patch` + 5 位构建号
   /// （major*10000 + minor*100 + patch），与上游 3.4.x 完全脱钩。
-  static const appVersion = '1.5.0';
-  static const appVersionCode = '10500';
+  static const appVersion = '1.6.0';
+  static const appVersionCode = '10600';
 
   /// 独立版本化构建：关闭上游更新检查，避免拿上游 3.4.x 与本 fork
   /// 的 1.x 比较而持续提示「发现新版本」。
@@ -43,7 +43,11 @@ class AppConfig {
   static const userProfileTtl = Duration(hours: 24); // 用户信息+歌单列表
 
   /// 播放缓存大小上限（超过则按 LRU 清理），下载不设上限（用户主动管理）
-  static const playCacheMaxBytes = 300 * 1024 * 1024; // 300MB
+  static const playCacheMaxBytes = 300 * 1024 * 1024; // 300MB（有损缓存池）
+
+  /// 无损播放缓存独立预算（P2）。无损单曲 30~50MB，与有损共用 300MB
+  /// 会把有损缓存挤空，因此单独给一池、独立淘汰。
+  static const playLosslessCacheMaxBytes = 800 * 1024 * 1024; // 800MB
 
   /// 下载并发数
   static const maxConcurrentDownloads = 3;
