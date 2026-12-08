@@ -1,5 +1,9 @@
 # KaMusic 更新日志（独立版本序列）
 
+## v1.3.1
+
+- 修复：会话内自然播完一首歌后，断连兜底与来电自动恢复失效的问题（合入上游复审修复 markPlaybackStarted：起播确认后清除 completion/interruption 陈旧归因，cherry-pick 自 umr-xiaomai 评审提交）。
+
 ## v1.3.0
 
 - 小部件：点击任意区域直达播放页；收藏图标与系统媒体通知同款（视觉统一）；收藏仍为后台切换，不拉起 App。
