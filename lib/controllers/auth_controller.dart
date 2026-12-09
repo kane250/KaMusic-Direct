@@ -332,67 +332,10 @@ class AuthController extends ChangeNotifier {
               notifyListeners();
             } catch (_) {}
           }());
-          // 后台补一次中间服务器刷新，只为续期 session_id（回退链路要用）；
-          // 失败不影响直连登录态。
-          final prefs = await SharedPreferences.getInstance();
-          final legacyToken = prefs.getString(_tokenKey);
-          if (legacyToken != null && legacyToken.isNotEmpty) {
-            try {
-              await _api.refreshToken(
-                current: LoginSession(
-                  userId: prefs.getString(_userIdKey),
-                  token: legacyToken,
-                  t1: prefs.getString(_t1Key),
-                  sessionId: prefs.getString(_sessionIdKey),
-                ),
-              );
-              final sid = _api.clientSessionId;
-              if (sid != null && sid.isNotEmpty) {
-                await prefs.setString(_sessionIdKey, sid);
-                _api.setSession(direct);
-              }
-            } catch (_) {
-              // 忽略：直连不受影响
-            }
-          }
           return;
         }
       }
-      final prefs = await SharedPreferences.getInstance();
-      final storedUserId = prefs.getString(_userIdKey);
-      final restored = LoginSession(
-        userId: storedUserId,
-        token: prefs.getString(_tokenKey),
-        t1: prefs.getString(_t1Key),
-        sessionId: prefs.getString(_sessionIdKey),
-      );
-
-      if (!restored.isValid) {
-        return;
-      }
-
-      session = restored;
-      _api.setSession(restored);
-
-      try {
-        final refreshed = await _api.refreshToken(current: restored);
-        if (_hasMismatchedUserId(storedUserId, refreshed.userId)) {
-          await _clearSession();
-          return;
-        }
-        session = refreshed;
-        _api.setSession(refreshed);
-        await prefs.setString(_tokenKey, refreshed.token ?? '');
-        await prefs.setString(_t1Key, refreshed.t1 ?? '');
-        if (refreshed.userId != null &&
-            refreshed.userId!.isNotEmpty &&
-            refreshed.userId != '0') {
-          await prefs.setString(_userIdKey, refreshed.userId!);
-        }
-      } catch (_) {
-        // /login/token failed, continue with stored token
-      }
-
+      // 直连会话恢复：已就绪 UI 缓存 + 后台刷新全交给直连链路。
       playlists = await _loadCachedPlaylists();
       await _loadLikedHashes();
       // 先读缓存的用户信息，静默刷新由 refreshProfile 完成
@@ -412,13 +355,7 @@ class AuthController extends ChangeNotifier {
       if (cachedVip != null) {
         vipInfo = cachedVip.data;
       }
-      // 缓存数据已就绪，立即通知 UI 显示，API 刷新在后台进行
-      isRestoring = false;
-      notifyListeners();
-      await refreshProfile(silent: true);
-      _vipBackgroundTask.schedule(session);
-    } catch (error) {
-      errorMessage = error.toString();
+      return;
     } finally {
       isRestoring = false;
       notifyListeners();
@@ -543,49 +480,23 @@ class AuthController extends ChangeNotifier {
   }) async {
     PhoneLoginResult? result;
     await _run(() async {
-      // 直连通道开启时走官方登录，失败再退回中间服务器。
-      if (await KgDirectClient.instance.isEnabled()) {
-        try {
-          final kg = await KgDirectClient.instance.loginByCode(mobile, code);
-          final nextSession = LoginSession(
-            userId: kg.userid,
-            token: kg.token,
-            t1: kg.t1,
-            nickname: kg.nickname.isEmpty ? null : kg.nickname,
-          );
-          _setLoginSession(nextSession);
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.remove(_likedHashesKey);
-          await prefs.setString(_tokenKey, nextSession.token ?? '');
-          await prefs.setString(_t1Key, nextSession.t1 ?? '');
-          // 注意：不要动 _sessionIdKey——它属于中间服务器的登录态，
-          // 清空会让回退链路直接 20028（历史回归点）。
-          await prefs.setString(_userIdKey, nextSession.userId ?? '');
-          result = PhoneLoginResult.success(nextSession);
-          return;
-        } catch (error) {
-          // 直连登录失败（验证码过期/风控）时继续走原链路。
-        }
-      }
-      _api.setSession(null);
-      result = await _api.loginWithPhone(
-        mobile: mobile,
-        code: code,
-        userId: userId,
+      // 酷狗仅直连：走官方登录，不再回退中间服务器。
+      final kg = await KgDirectClient.instance.loginByCode(mobile, code);
+      final nextSession = LoginSession(
+        userId: kg.userid,
+        token: kg.token,
+        t1: kg.t1,
+        nickname: kg.nickname.isEmpty ? null : kg.nickname,
       );
-      if (result?.requiresUserSelection == true) {
-        return;
-      }
-      final nextSession = result!.session!;
       _setLoginSession(nextSession);
-
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_likedHashesKey);
       await prefs.setString(_tokenKey, nextSession.token ?? '');
       await prefs.setString(_t1Key, nextSession.t1 ?? '');
-      // nextSession.sessionId 可能为 null，用 ApiClient 实际持有的 session key
-      await prefs.setString(_sessionIdKey, _api.clientSessionId ?? '');
+      // 注意：不要动 _sessionIdKey——它属于中间服务器的登录态，
+      // 清空会让回退链路直接 20028（历史回归点）。
       await prefs.setString(_userIdKey, nextSession.userId ?? '');
+      result = PhoneLoginResult.success(nextSession);
 
       await refreshProfile(silent: true);
       _vipBackgroundTask.schedule(session);

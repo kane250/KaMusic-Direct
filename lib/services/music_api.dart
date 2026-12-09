@@ -125,13 +125,14 @@ class MusicApi {
   }
 
   Future<QrCodeInfo> getQrCode() async {
-    final json = asMap(await _client.get('/login/qr/key'));
-    return QrCodeInfo.fromJson(json);
+    // 酷狗仅直连：扫码二维码走官方 Web 域名。
+    final qr = await KgDirectClient.instance.qrKey();
+    debugPrint('[KaMusic][kg] direct qr key ok');
+    return qr;
   }
 
   Future<QrCheckResult> checkQrStatus(String key) async {
-    final json = asMap(await _client.get('/login/qr/check', {'key': key}));
-    return QrCheckResult.fromJson(json);
+    return KgDirectClient.instance.qrCheck(key);
   }
 
   Future<UserProfile> userDetail() async {
@@ -143,120 +144,45 @@ class MusicApi {
     int page = 1,
     int pageSize = 30,
   }) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final lists =
-            await KgDirectClient.instance.userPlaylists(page: page, pageSize: pageSize);
-        debugPrint('[KaMusic][kg] direct playlists n=${lists.length}');
-        return lists;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct playlists failed: $error');
-        throw ApiException('直连获取歌单失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final lists =
+          await KgDirectClient.instance.userPlaylists(page: page, pageSize: pageSize);
+      debugPrint('[KaMusic][kg] direct playlists n=${lists.length}');
+      return lists;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct playlists failed: $error');
+      throw ApiException('直连获取歌单失败：$error');
     }
-    final json = asMap(
-      await _client.get('/user/playlist', {'page': page, 'pagesize': pageSize}),
-    );
-    _debugPlaylistLogObject('raw response', json);
-    final currentUserId = asString(json['userid']);
-    final rawItems = asList(json['info']).whereType<Map<String, dynamic>>();
-    _debugPlaylistLogObject(
-      'raw item fields',
-      rawItems
-          .map(
-            (item) => {
-              'name': item['name'],
-              'listid': item['listid'],
-              'global_collection_id': item['global_collection_id'],
-              'count': item['count'],
-              'is_def': item['is_def'],
-              'is_default': item['is_default'],
-              'type': item['type'],
-              'userid': item['userid'],
-              'list_create_username': item['list_create_username'],
-              'list_create_userid': item['list_create_userid'],
-              'list_create_gid': item['list_create_gid'],
-              'list_create_listid': item['list_create_listid'],
-            },
-          )
-          .toList(),
-    );
-    final playlists = rawItems
-        .map(
-          (item) =>
-              PlaylistSummary.fromUser(item, currentUserId: currentUserId),
-        )
-        .where((item) => item.id.isNotEmpty)
-        .toList();
-    final orderedPlaylists = _orderUserPlaylistsForDisplay(playlists);
-    _debugPlaylistLogObject(
-      'parsed item fields',
-      orderedPlaylists
-          .map(
-            (item) => {
-              'title': item.title,
-              'id': item.id,
-              'songCount': item.songCount,
-              'isDefault': item.isDefault,
-              'type': item.type,
-              'source': item.source,
-              'isLikedPlaylist': item.isLikedPlaylist,
-              'isCreatedPlaylist': item.isCreatedPlaylist,
-              'creatorName': item.creatorName,
-              'creatorUserId': item.creatorUserId,
-              'currentUserId': item.currentUserId,
-              'sourceGlobalId': item.sourceGlobalId,
-              'sourceListId': item.sourceListId,
-              'hasCollectionSource': item.hasCollectionSource,
-            },
-          )
-          .toList(),
-    );
-    return orderedPlaylists;
   }
 
   Future<List<PlaylistSummary>> recommendedPlaylists({
     int categoryId = 0,
     int page = 1,
   }) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final list = await KgDirectClient.instance
-            .recommendedPlaylists(categoryId: categoryId, page: page);
-        debugPrint('[KaMusic][kg] direct playlists-recommend n=${list.length}');
-        return list;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct playlists-recommend failed: $error');
-        throw ApiException('直连获取推荐歌单失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final list = await KgDirectClient.instance
+          .recommendedPlaylists(categoryId: categoryId, page: page);
+      debugPrint('[KaMusic][kg] direct playlists-recommend n=${list.length}');
+      return list;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct playlists-recommend failed: $error');
+      throw ApiException('直连获取推荐歌单失败：$error');
     }
-    final json = asMap(
-      await _client.get('/top/playlist', {
-        'category_id': categoryId,
-        'page': page,
-      }),
-    );
-    return asList(json['special_list'])
-        .whereType<Map<String, dynamic>>()
-        .map(PlaylistSummary.fromRecommend)
-        .where((item) => item.id.isNotEmpty)
-        .toList();
   }
 
   Future<DailyRecommend> dailyRecommend() async {
     // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final recommend = await KgDirectClient.instance.dailyRecommend();
-        debugPrint('[KaMusic][kg] direct daily ok n=${recommend.songs.length}');
-        return recommend;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct daily failed: $error');
-        throw ApiException('直连获取每日推荐失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final recommend = await KgDirectClient.instance.dailyRecommend();
+      debugPrint('[KaMusic][kg] direct daily ok n=${recommend.songs.length}');
+      return recommend;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct daily failed: $error');
+      throw ApiException('直连获取每日推荐失败：$error');
     }
-    final json = asMap(await _client.get('/recommend/songs'));
-    return DailyRecommend.fromJson(json);
   }
 
   /// 获取红心 Radio + 根据口味的私人 FM 推荐。
@@ -267,74 +193,33 @@ class MusicApi {
     bool isOverplay = false,
   }) async {
     // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final songs = await KgDirectClient.instance.personalFm(
-          hash: hash,
-          songId: songId,
-          playtime: playtime,
-          isOverplay: isOverplay,
-        );
-        debugPrint('[KaMusic][kg] direct fm ok n=${songs.length}');
-        return songs;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct fm failed: $error');
-        throw ApiException('直连获取私人FM失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final songs = await KgDirectClient.instance.personalFm(
+        hash: hash,
+        songId: songId,
+        playtime: playtime,
+        isOverplay: isOverplay,
+      );
+      debugPrint('[KaMusic][kg] direct fm ok n=${songs.length}');
+      return songs;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct fm failed: $error');
+      throw ApiException('直连获取私人FM失败：$error');
     }
-    final hasPlaybackFeedback =
-        hash != null || songId != null || playtime != null;
-    final raw = await _client.get('/personal/fm', {
-      'mode': 'normal',
-      'songPoolId': 0,
-      if (hasPlaybackFeedback) ...{
-        'hash': hash,
-        'songid': songId,
-        'playtime': playtime,
-        'action': 'play',
-        'isOverplay': isOverplay,
-        'remainSongCnt': 0,
-      },
-    });
-    final json = asMap(raw);
-    final songs = <Song>[];
-    final identities = <String>{};
-    for (final item in asList(json['song_list']).whereType<Map>()) {
-      final song = Song.fromPersonalFm(asMap(item));
-      final identity = song.hash.isNotEmpty ? song.hash : song.id;
-      if (identity.isEmpty || !identities.add(identity)) {
-        continue;
-      }
-      songs.add(song);
-      if (songs.length == 5) {
-        break;
-      }
-    }
-    return songs;
   }
 
   /// 新歌速递。
   Future<List<Song>> topSongs({int type = 21608, int page = 1}) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final list = await KgDirectClient.instance.topSongs(rankId: type, page: page);
-        debugPrint('[KaMusic][kg] direct new songs n=${list.length}');
-        return list;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct new songs failed: $error');
-        throw ApiException('直连获取新歌速递失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final list = await KgDirectClient.instance.topSongs(rankId: type, page: page);
+      debugPrint('[KaMusic][kg] direct new songs n=${list.length}');
+      return list;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct new songs failed: $error');
+      throw ApiException('直连获取新歌速递失败：$error');
     }
-    final raw = await _client.get('/top/song', {'type': type, 'page': page});
-    final json = asMap(raw);
-    final items = raw is List
-        ? raw
-        : asList(json['data'] ?? json['song_list'] ?? _firstListValue(json));
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(Song.fromTopSong)
-        .where((song) => song.hash.isNotEmpty)
-        .toList();
   }
 
   /// 排行榜榜单列表（`/rank/list`）。
@@ -388,133 +273,66 @@ class MusicApi {
 
   /// 新碟上架。
   Future<List<TopAlbumItem>> topAlbums({int page = 1, int pageSize = 30}) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final albums = await KgDirectClient.instance.topAlbums(page: page);
-        debugPrint('[KaMusic][kg] direct new albums n=${albums.length}');
-        return albums;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct new albums failed: $error');
-        throw ApiException('直连获取新碟上架失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final albums = await KgDirectClient.instance.topAlbums(page: page);
+      debugPrint('[KaMusic][kg] direct new albums n=${albums.length}');
+      return albums;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct new albums failed: $error');
+      throw ApiException('直连获取新碟上架失败：$error');
     }
-    final raw = await _client.get('/top/album', {'page': page, 'pagesize': pageSize});
-    final json = asMap(raw);
-    // ApiClient 可能已经把 data 解包了，此时 raw 本身就是含 chn 的对象
-    final data = asMap(json['data'] ?? json);
-    final items = asList(data['chn'] ?? json['chn']);
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(TopAlbumItem.fromJson)
-        .where((album) => album.id.isNotEmpty)
-        .toList();
   }
 
   /// 探索发现页的 6 组推荐歌曲。
   ///
   /// 每组推荐独立降级，单个请求失败不会阻断其他推荐或首页加载。
   Future<List<RecommendedSongCard>> recommendedSongCards() async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final cards = await KgDirectClient.instance.recommendedSongCards();
-        debugPrint('[KaMusic][kg] direct cards n=${cards.length}');
-        return cards;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct cards failed: $error');
-        throw ApiException('直连获取推荐卡失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final cards = await KgDirectClient.instance.recommendedSongCards();
+      debugPrint('[KaMusic][kg] direct cards n=${cards.length}');
+      return cards;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct cards failed: $error');
+      throw ApiException('直连获取推荐卡失败：$error');
     }
-    const definitions = <(int, String)>[
-      (1, '私人专属好歌'),
-      (2, '经典怀旧金曲'),
-      (3, '热门好歌精选'),
-      (4, '小众宝藏佳作'),
-      (5, '潮流尝鲜'),
-      (6, 'VIP 专属推荐'),
-    ];
-    final cards = await Future.wait(
-      definitions.map((definition) async {
-        try {
-          final json = asMap(
-            await _client.get('/top/card', {'card_id': definition.$1}),
-          );
-          final card = RecommendedSongCard.fromJson(
-            cardId: definition.$1,
-            title: definition.$2,
-            json: json,
-          );
-          return card.songs.isEmpty ? null : card;
-        } catch (error, stackTrace) {
-          debugPrint(
-            'Failed to load recommended song card ${definition.$1}: $error\n'
-            '$stackTrace',
-          );
-          return null;
-        }
-      }),
-    );
-    return cards.whereType<RecommendedSongCard>().toList();
   }
 
   Future<List<AlbumShopItem>> albumShop({int page = 1, int pageSize = 30}) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final list = await KgDirectClient.instance.albumShop();
-        debugPrint('[KaMusic][kg] direct album shop n=${list.length}');
-        return list;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct album shop failed: $error');
-        throw ApiException('直连获取专辑商店失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final list = await KgDirectClient.instance.albumShop();
+      debugPrint('[KaMusic][kg] direct album shop n=${list.length}');
+      return list;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct album shop failed: $error');
+      throw ApiException('直连获取专辑商店失败：$error');
     }
-    final json = asMap(
-      await _client.get('/album/shop', {'page': page, 'pagesize': pageSize}),
-    );
-    return asList(json['album_list'])
-        .whereType<Map<String, dynamic>>()
-        .map(AlbumShopItem.fromJson)
-        .where((item) => item.mediaId > 0)
-        .toList();
   }
 
   Future<List<FmStation>> fmRecommendedStations() async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final stations = await KgDirectClient.instance.fmRecommendedStations();
-        debugPrint('[KaMusic][kg] direct fm recommend n=${stations.length}');
-        return stations;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct fm recommend failed: $error');
-        throw ApiException('直连获取电台推荐失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final stations = await KgDirectClient.instance.fmRecommendedStations();
+      debugPrint('[KaMusic][kg] direct fm recommend n=${stations.length}');
+      return stations;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct fm recommend failed: $error');
+      throw ApiException('直连获取电台推荐失败：$error');
     }
-    final raw = await _client.get('/fm/recommend');
-    final items = raw is List ? raw : asList(asMap(raw)['data']);
-    return items
-        .whereType<Map>()
-        .map((item) => FmStation.fromJson(asMap(item)))
-        .where((station) => station.id.isNotEmpty)
-        .toList();
   }
 
   Future<List<FmClassGroup>> fmClassGroups() async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final groups = await KgDirectClient.instance.fmClassGroups();
-        debugPrint('[KaMusic][kg] direct fm class n=${groups.length}');
-        return groups;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct fm class failed: $error');
-        throw ApiException('直连获取电台分类失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final groups = await KgDirectClient.instance.fmClassGroups();
+      debugPrint('[KaMusic][kg] direct fm class n=${groups.length}');
+      return groups;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct fm class failed: $error');
+      throw ApiException('直连获取电台分类失败：$error');
     }
-    final raw = await _client.get('/fm/class');
-    final json = asMap(raw);
-    return asList(json['class_list'] ?? json['data'])
-        .whereType<Map>()
-        .map((item) => FmClassGroup.fromJson(asMap(item)))
-        .where((group) => group.stations.isNotEmpty)
-        .toList();
   }
 
   Future<List<Song>> fmSongs(
@@ -522,105 +340,106 @@ class MusicApi {
     int offset = -1,
     int size = 20,
   }) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final songs = await KgDirectClient.instance
-            .fmSongs(station, offset: offset, size: size);
-        debugPrint('[KaMusic][kg] direct fm songs n=${songs.length} id=${station.id}');
-        return songs;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct fm songs failed: $error');
-        throw ApiException('直连获取电台歌曲失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final songs = await KgDirectClient.instance
+          .fmSongs(station, offset: offset, size: size);
+      debugPrint('[KaMusic][kg] direct fm songs n=${songs.length} id=${station.id}');
+      return songs;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct fm songs failed: $error');
+      throw ApiException('直连获取电台歌曲失败：$error');
     }
-    final raw = await _client.get('/fm/songs', {
-      'fmid': station.id,
-      'type': station.type,
-      'offset': offset,
-      'size': size,
-    });
-    final items = raw is List ? raw : asList(asMap(raw)['data']);
-    final pages = items
-        .whereType<Map>()
-        .map((item) => FmSongPage.fromJson(asMap(item)))
-        .toList();
-    if (pages.isEmpty) {
-      return const [];
-    }
-    return pages.expand((page) => page.songs).toList();
   }
 
   Future<Map<String, FmImage>> fmImages(List<String> fmids) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final images = await KgDirectClient.instance.fmImages(fmids);
-        debugPrint('[KaMusic][kg] direct fm images n=${images.length}');
-        return images;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct fm images failed: $error');
-        throw ApiException('直连获取电台图片失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final images = await KgDirectClient.instance.fmImages(fmids);
+      debugPrint('[KaMusic][kg] direct fm images n=${images.length}');
+      return images;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct fm images failed: $error');
+      throw ApiException('直连获取电台图片失败：$error');
     }
-    final ids = fmids.where((id) => id.isNotEmpty).toSet().join(',');
-    if (ids.isEmpty) {
-      return const {};
-    }
-    final raw = await _client.get('/fm/image', {'fmid': ids});
-    final items = raw is List ? raw : asList(asMap(raw)['data']);
-    return {
-      for (final image
-          in items
-              .whereType<Map>()
-              .map((item) => FmImage.fromJson(asMap(item)))
-              .where((image) => image.fmid.isNotEmpty))
-        image.fmid: image,
-    };
   }
 
   /// 获取当前登录用户 VIP 信息。
   Future<UserVipInfo> vipDetail() async {
     // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final info = await KgDirectClient.instance.vipDetail();
-        debugPrint('[KaMusic][kg] direct vip is_vip=${info.isVip} type=${info.vipType}');
-        return info;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct vip failed: $error');
-        throw ApiException('直连查询VIP失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final info = await KgDirectClient.instance.vipDetail();
+      debugPrint('[KaMusic][kg] direct vip is_vip=${info.isVip} type=${info.vipType}');
+      return info;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct vip failed: $error');
+      throw ApiException('直连查询VIP失败：$error');
     }
-    final json = asMap(await _client.get('/user/vip/detail'));
-    return UserVipInfo.fromJson(json);
   }
 
   /// 获取服务端继续播放信息。
   Future<LatestListenResult> latestListenSongs({int pageSize = 30}) async {
-    final json = asMap(
-      await _client.post(
-        '/lastest/songs/listen',
-        query: {'pagesize': pageSize},
-      ),
-    );
-    return LatestListenResult.fromJson(asMap(json['data']));
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final result =
+          await KgDirectClient.instance.latestListenSongs(pageSize: pageSize);
+      debugPrint('[KaMusic][kg] direct latest listen ok');
+      return result;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct latest listen failed: $error');
+      throw ApiException('直连获取继续播放失败：$error');
+    }
   }
+
   Future<VipReceiveHistory> vipReceiveHistory() async {
-    final json = asMap(await _client.get('/youth/month/vip/record'));
-    return VipReceiveHistory.fromJson(json);
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final history = await KgDirectClient.instance.vipReceiveHistory();
+      debugPrint('[KaMusic][kg] direct vip record ok');
+      return history;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct vip record failed: $error');
+      throw ApiException('直连获取VIP记录失败：$error');
+    }
   }
 
   Future<OneDayVipResult> dailyVip() async {
-    final json = asMap(await _client.get('/youth/day/vip'));
-    return OneDayVipResult.fromJson(json);
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final result = await KgDirectClient.instance.dailyVip();
+      debugPrint('[KaMusic][kg] direct daily vip code=${result.errorCode}');
+      return result;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct daily vip failed: $error');
+      throw ApiException('直连领取每日VIP失败：$error');
+    }
   }
 
   Future<UpgradeVipResult> upgradeVipReward() async {
-    final json = asMap(await _client.get('/youth/day/vip/upgrade'));
-    return UpgradeVipResult.fromJson(json);
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final result = await KgDirectClient.instance.upgradeVipReward();
+      debugPrint('[KaMusic][kg] direct upgrade vip code=${result.errorCode}');
+      return result;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct upgrade vip failed: $error');
+      throw ApiException('直连升级VIP奖励失败：$error');
+    }
   }
 
-  Future<void> addListeningTime() async {
-    await _client.post('/listen/timeadd');
+  Future<void> addListeningTime({int? dSec, int? diffSec}) async {
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      await KgDirectClient.instance
+          .addListeningTime(dSec: dSec, diffSec: diffSec);
+      debugPrint('[KaMusic][kg] direct listen time report ok');
+      return;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct listen time report failed: $error');
+      // 上报失败不阻断播放，直接吞掉。
+      return;
+    }
   }
 
   Future<AppVersionInfo> latestAppVersion(AppUpdatePlatform platform) async {
@@ -722,8 +541,15 @@ class MusicApi {
   }
 
   Future<ArtistDetail> artistDetail(String id) async {
-    final json = asMap(await _client.get('/artist/detail', {'id': id}));
-    return ArtistDetail.fromJson(json, id: id);
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final detail = await KgDirectClient.instance.artistDetail(id);
+      debugPrint('[KaMusic][kg] direct artist ok id=$id');
+      return detail;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct artist failed: $error');
+      throw ApiException('直连获取歌手详情失败：$error');
+    }
   }
 
   /// 专辑详情（封面 / 发行日期 / 介绍）。
@@ -745,30 +571,16 @@ class MusicApi {
     int pageSize = 30,
     String sort = 'hot',
   }) async {
-    final raw = await _client.get('/artist/audios', {
-      'id': id,
-      'page': page,
-      'pagesize': pageSize,
-      'sort': sort,
-    });
-    _debugArtistLogObject('/artist/audios raw', raw);
-
-    final json = asMap(raw);
-    final items = raw is List
-        ? raw
-        : asList(
-            json['data'] ??
-                json['songs'] ??
-                json['song'] ??
-                json['list'] ??
-                json['info'] ??
-                _firstListValue(json),
-          );
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map((item) => Song.fromArtistAudio(item, artistId: id))
-        .where((song) => song.hash.isNotEmpty)
-        .toList();
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final songs = await KgDirectClient.instance
+          .artistAudios(id, page: page, pageSize: pageSize, sort: sort);
+      debugPrint('[KaMusic][kg] direct artist audios n=${songs.length} id=$id');
+      return songs;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct artist audios failed: $error');
+      throw ApiException('直连获取歌手歌曲失败：$error');
+    }
   }
 
   /// 拉取单曲的完整元信息（专辑名、发行日期、时长、封面）。
@@ -1008,18 +820,11 @@ class MusicApi {
         .toList();
   }
   Future<PlaylistSummary> playlistInfo(String id) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final info = await KgDirectClient.instance.playlistInfo(id);
-        debugPrint('[KaMusic][kg] direct playlist info ok id=$id');
-        return info;
-      } catch (error) {
-        // 广场/导入歌单暂未直连，先保留中间服务器兜底。
-        debugPrint('[KaMusic][kg] direct playlist info miss: $error');
-      }
-    }
-    final json = asMap(await _client.get('/playlist/detail', {'ids': id}));
-    return PlaylistSummary.fromDetail(json);
+    // 酷狗仅直连，无中间服务器回退。仅在「我的歌单」内反查；
+    // 广场/外链歌单请走 playlistDetail。
+    final info = await KgDirectClient.instance.playlistInfo(id);
+    debugPrint('[KaMusic][kg] direct playlist info ok id=$id');
+    return info;
   }
 
   Future<List<Song>> playlistSongs(
@@ -1232,54 +1037,30 @@ class MusicApi {
     int pageSize = 30,
   }) async {
     // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final result = await KgDirectClient.instance
-            .cloudDrive(page: page, pageSize: pageSize);
-        debugPrint('[KaMusic][kg] direct cloud n=${result.songs.length} total=${result.info.totalCount}');
-        return result;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct cloud failed: $error');
-        throw ApiException('直连获取云盘失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final result = await KgDirectClient.instance
+          .cloudDrive(page: page, pageSize: pageSize);
+      debugPrint('[KaMusic][kg] direct cloud n=${result.songs.length} total=${result.info.totalCount}');
+      return result;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct cloud failed: $error');
+      throw ApiException('直连获取云盘失败：$error');
     }
-    final json = asMap(
-      await _client.get('/user/cloud', {'page': page, 'pagesize': pageSize}),
-    );
-    final info = CloudDriveInfo.fromJson(json);
-    final songs = asList(json['list'])
-        .whereType<Map<String, dynamic>>()
-        .map(CloudDriveSongMeta.fromJson)
-        .where((item) => item.song.hash.isNotEmpty)
-        .map((item) => item.song)
-        .toList();
-    return CloudDriveResult(info: info, songs: songs);
   }
 
   /// 获取云盘歌曲的播放地址。
   Future<PlayUrl> cloudSongUrl(Song song) async {
     // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final url = await KgDirectClient.instance.cloudSongUrl(song);
-        debugPrint('[KaMusic][kg] direct cloud url ok');
-        return url;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct cloud url failed: $error');
-        throw ApiException('直连云盘取流失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final url = await KgDirectClient.instance.cloudSongUrl(song);
+      debugPrint('[KaMusic][kg] direct cloud url ok');
+      return url;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct cloud url failed: $error');
+      throw ApiException('直连云盘取流失败：$error');
     }
-    final json = asMap(
-      await _client.get('/user/cloud/url', {
-        'hash': song.hash,
-        'album_audio_id': song.albumAudioId,
-        'audio_id': song.albumAudioId,
-        'name': song.title,
-      }),
-    );
-    final url = asString(json['url']) ?? '';
-    final hash = asString(json['hash']) ?? song.hash;
-    return PlayUrl(url: url, hash: hash);
   }
 
   /// 解析网易云 / QQ 音乐歌单分享链接，返回歌单名和歌曲名称列表。
@@ -1305,16 +1086,10 @@ class MusicApi {
   }
 
   Future<void> createPlaylist(String name, {bool private = false}) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      await KgDirectClient.instance.createPlaylist(name, private: private);
-      debugPrint('[KaMusic][kg] direct create playlist ok name=$name');
-      return;
-    }
-    final result = await _client.post(
-      '/playlist/create',
-      query: {'name': name, 'type': private ? 1 : 0},
-    );
-    _checkPlaylistMutation(result);
+    // 酷狗仅直连，无中间服务器回退。
+    await KgDirectClient.instance.createPlaylist(name, private: private);
+    debugPrint('[KaMusic][kg] direct create playlist ok name=$name');
+    return;
   }
 
   Future<void> collectPlaylist({
@@ -1328,12 +1103,10 @@ class MusicApi {
   }
 
   Future<void> deletePlaylist(String listId) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      await KgDirectClient.instance.deletePlaylist(listId);
-      debugPrint('[KaMusic][kg] direct delete playlist ok id=$listId');
-      return;
-    }
-    await _client.post('/playlist/del', query: {'listid': listId});
+    // 酷狗仅直连，无中间服务器回退。
+    await KgDirectClient.instance.deletePlaylist(listId);
+    debugPrint('[KaMusic][kg] direct delete playlist ok id=$listId');
+    return;
   }
 
   Future<void> addToPlaylist(String listId, Song song) async {
@@ -1342,26 +1115,10 @@ class MusicApi {
 
   Future<void> addSongsToPlaylist(String listId, List<Song> songs) async {
     if (songs.isEmpty) return;
-    if (await KgDirectClient.instance.isEnabled()) {
-      await KgDirectClient.instance.addSongsToPlaylist(listId, songs);
-      debugPrint('[KaMusic][kg] direct add songs n=${songs.length} id=$listId');
-      return;
-    }
-    final result = await _client.post(
-      '/playlist/tracks/add',
-      body: {'listId': listId, 'songs': songs.map(_songAddPayload).toList()},
-    );
-    _checkPlaylistMutation(result);
-  }
-
-  void _checkPlaylistMutation(dynamic result) {
-    final json = asMap(result);
-    if (asInt(json['status']) == 0 ||
-        json['success'] == false ||
-        (asInt(json['error_code']) ?? 0) != 0 ||
-        (json['code'] != null && ![0, 200].contains(asInt(json['code'])))) {
-      throw ApiException('歌单操作失败${_failureSuffix(json)}');
-    }
+    // 酷狗仅直连，无中间服务器回退。
+    await KgDirectClient.instance.addSongsToPlaylist(listId, songs);
+    debugPrint('[KaMusic][kg] direct add songs n=${songs.length} id=$listId');
+    return;
   }
 
   Future<void> removeFromPlaylist(String listId, Song song) async {
@@ -1376,25 +1133,10 @@ class MusicApi {
         .whereType<int>()
         .toList();
     if (fileIds.isEmpty) return;
-    if (await KgDirectClient.instance.isEnabled()) {
-      await KgDirectClient.instance.removeSongsFromPlaylist(listId, fileIds);
-      debugPrint('[KaMusic][kg] direct remove songs n=${fileIds.length} id=$listId');
-      return;
-    }
-    final result = await _client.post(
-      '/playlist/tracks/del',
-      query: {'listid': listId, 'fileids': fileIds.join(',')},
-    );
-    _checkPlaylistMutation(result);
-  }
-
-  Map<String, Object?> _songAddPayload(Song song) {
-    return {
-      'name': song.title,
-      'hash': song.hash,
-      'albumId': song.albumId,
-      'mixSongId': song.albumAudioId ?? song.id,
-    };
+    // 酷狗仅直连，无中间服务器回退。
+    await KgDirectClient.instance.removeSongsFromPlaylist(listId, fileIds);
+    debugPrint('[KaMusic][kg] direct remove songs n=${fileIds.length} id=$listId');
+    return;
   }
 
   bool _isSuccess(Map<String, dynamic> json) {
@@ -1502,45 +1244,16 @@ class MusicApi {
     int pageSize = 30,
   }) async {
     // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final songs =
-            await KgDirectClient.instance.searchSongs(keywords, page: page, pageSize: pageSize);
-        debugPrint('[KaMusic][kg] direct search ok n=${songs.length}');
-        return songs;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct search failed: $error');
-        throw ApiException('直连搜索失败：$error');
-      }
+    // 酷狗仅直连，无中间服务器回退。
+    try {
+      final songs =
+          await KgDirectClient.instance.searchSongs(keywords, page: page, pageSize: pageSize);
+      debugPrint('[KaMusic][kg] direct search ok n=${songs.length}');
+      return songs;
+    } catch (error) {
+      debugPrint('[KaMusic][kg] direct search failed: $error');
+      throw ApiException('直连搜索失败：$error');
     }
-    final raw = await _client.get('/search', {
-      'keywords': keywords,
-      'page': page,
-      'pagesize': pageSize,
-      'type': 'song',
-    });
-    if (kDebugMode) {
-      debugPrint('[KaMusic][search] keywords="$keywords"');
-      debugPrint('[KaMusic][search] raw type: ${raw.runtimeType}');
-      if (raw is List) {
-        debugPrint('[KaMusic][search] list length: ${raw.length}');
-      } else if (raw is Map) {
-        debugPrint('[KaMusic][search] map keys: ${raw.keys.toList()}');
-      }
-    }
-    // API returns either a plain array or { songs: [...] }
-    final List songs;
-    if (raw is List) {
-      songs = raw;
-    } else {
-      final json = asMap(raw);
-      songs = asList(json['songs'] ?? json['song'] ?? json['lists']);
-    }
-    return songs
-        .whereType<Map<String, dynamic>>()
-        .map(Song.fromSearch)
-        .where((song) => song.hash.isNotEmpty)
-        .toList();
   }
 
   /// 搜索专辑（酷狗）。
@@ -1988,15 +1701,6 @@ class MusicApi {
         asString(value['accessKey']) != null;
     return hasId && hasAccessKey ? value : null;
   }
-}
-
-List<PlaylistSummary> _orderUserPlaylistsForDisplay(
-  List<PlaylistSummary> playlists,
-) {
-  if (playlists.length <= 2) {
-    return playlists;
-  }
-  return [...playlists.take(2), ...playlists.skip(2).toList().reversed];
 }
 
 String _normalizeLyricContent(String content) {
@@ -2650,34 +2354,6 @@ void _debugLyricContent(String label, String content) {
     debugPrint(content.substring(start, end));
   }
   debugPrint('[KaMusic][lyrics] ==== end $label ====');
-}
-
-void _debugPlaylistLogObject(String label, Object? value) {
-  if (!kDebugMode) {
-    return;
-  }
-  final text = const JsonEncoder.withIndent('  ').convert(value);
-  debugPrint('[KaMusic][playlists] ==== $label ====');
-  const chunkSize = 1800;
-  for (var start = 0; start < text.length; start += chunkSize) {
-    final end = (start + chunkSize).clamp(0, text.length);
-    debugPrint(text.substring(start, end));
-  }
-  debugPrint('[KaMusic][playlists] ==== end $label ====');
-}
-
-void _debugArtistLogObject(String label, Object? value) {
-  if (!kDebugMode) {
-    return;
-  }
-  final text = const JsonEncoder.withIndent('  ').convert(value);
-  debugPrint('[KaMusic][artist] ==== $label ====');
-  const chunkSize = 1800;
-  for (var start = 0; start < text.length; start += chunkSize) {
-    final end = (start + chunkSize).clamp(0, text.length);
-    debugPrint(text.substring(start, end));
-  }
-  debugPrint('[KaMusic][artist] ==== end $label ====');
 }
 
 

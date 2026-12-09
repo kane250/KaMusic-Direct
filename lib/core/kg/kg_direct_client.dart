@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/music_models.dart';
 import 'kg_crypto.dart';
+import 'kg_config.dart';
 import 'kg_device.dart';
 import 'kg_login.dart';
 import 'kg_read_api.dart';
@@ -84,6 +85,53 @@ class KgDirectClient {
   Future<void> clearSession() async {
     await _sessionStore.clear();
     _session = const KgSession();
+  }
+
+  /// 扫码登录：获取二维码（Web 盐直连）。
+  Future<QrCodeInfo> qrKey() async {
+    await _warmUp();
+    final d = _device!;
+    final req = KgLoginBuilder.qrKey(
+      identity: KgIdentity(
+        dfid: d.dfid,
+        mid: d.mid,
+        uuid: d.uuid,
+        appid: KgConfig.appidWeb,
+        clientver: KgConfig.clientverWeb,
+      ),
+    );
+    final res = await _http.get(req.uri, headers: req.headers);
+    if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode} qrcode');
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is! Map) throw StateError('二维码响应异常');
+    final map = Map<String, dynamic>.from(json);
+    if (map['status'] == 0 || (map['qrcode'] == null || '${map['qrcode']}'.isEmpty)) {
+      throw StateError('${map['error'] ?? '获取二维码失败'}');
+    }
+    return QrCodeInfo.fromJson(map);
+  }
+
+  /// 扫码登录：轮询状态（Web 盐直连）。
+  Future<QrCheckResult> qrCheck(String key) async {
+    await _warmUp();
+    final d = _device!;
+    final req = KgLoginBuilder.qrCheck(
+      key,
+      identity: KgIdentity(
+        dfid: d.dfid,
+        mid: d.mid,
+        uuid: d.uuid,
+        appid: KgConfig.appidWeb,
+        clientver: KgConfig.clientverWeb,
+      ),
+    );
+    final res = await _http.get(req.uri, headers: req.headers);
+    if (res.statusCode != 200) {
+      throw StateError('HTTP ${res.statusCode} get_userinfo_qrcode');
+    }
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is! Map) throw StateError('扫码状态响应异常');
+    return QrCheckResult.fromJson(Map<String, dynamic>.from(json));
   }
 
   /// 读取当前直连会话（启动恢复用）。
@@ -465,6 +513,72 @@ class KgDirectClient {
         for (final image in [FmImage.fromKugouFmInfo(item)])
           if (image.fmid.isNotEmpty) image.fmid: image,
     };
+  }
+
+  // ---------------- 歌手页 / 青年VIP / 听歌上报 / 继续播放 ----------------
+
+  /// 歌手详情。
+  Future<ArtistDetail> artistDetail(String id) async {
+    final api = await _api();
+    final json = await api.authorDetail(id);
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    if (data == null) {
+      throw StateError('歌手详情返回异常（status=${json['status']}）');
+    }
+    return ArtistDetail.fromJson(data, id: id);
+  }
+
+  /// 歌手歌曲（openapi，data 直接是 kmr 音频数组）。
+  Future<List<Song>> artistAudios(String id,
+      {int page = 1, int pageSize = 30, String sort = 'hot'}) async {
+    final api = await _api();
+    final json = await api.authorAudios(
+      id,
+      page: page,
+      pageSize: pageSize,
+      hot: sort == 'hot',
+    );
+    final data = json['data'];
+    if (data is! List) return const [];
+    return KgReadApi.parseKmrSongs(data);
+  }
+
+  /// 继续播放。
+  Future<LatestListenResult> latestListenSongs({int pageSize = 30}) async {
+    final api = await _api();
+    final json = await api.latestListenSongsRaw(pageSize: pageSize);
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    if (data == null) return LatestListenResult.fromJson(const {});
+    return LatestListenResult.fromJson(data);
+  }
+
+  /// 听歌时长上报（增量秒数）。
+  Future<void> addListeningTime({int? dSec, int? diffSec}) async {
+    final api = await _api();
+    await api.gradeInfo(dSec: dSec, diffSec: diffSec);
+  }
+
+  /// 当月已领 VIP 记录。
+  Future<VipReceiveHistory> vipReceiveHistory() async {
+    final api = await _api();
+    final json = await api.youthMonthRecord();
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    if (data == null) return VipReceiveHistory.fromJson(const {});
+    return VipReceiveHistory.fromJson(data);
+  }
+
+  /// 领取当日 VIP（概念版权益，无资格时服务端拒绝）。
+  Future<OneDayVipResult> dailyVip() async {
+    final api = await _api();
+    final json = await api.youthOneDayVip();
+    return OneDayVipResult.fromJson(json);
+  }
+
+  /// 听歌升级 VIP 奖励。
+  Future<UpgradeVipResult> upgradeVipReward() async {
+    final api = await _api();
+    final json = await api.youthUpgradeVip();
+    return UpgradeVipResult.fromJson(json);
   }
 
   Future<PlayUrl> songUrl(Song song, {AudioQuality quality = AudioQuality.standard}) async {

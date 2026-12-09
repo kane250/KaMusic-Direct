@@ -72,6 +72,23 @@ class KgEndpoints {
       KgConfig.hostGateway, '/v1/app_song_list_offset', router: 'fm.service.kugou.com');
   static const fmInfo =
       KgEndpoint(KgConfig.hostGateway, '/v1/fm_info', router: 'fm.service.kugou.com');
+  // ---------------- 决策②补齐：歌手页 / youth / 听歌上报 / 继续播放 ----------------
+  static const authorDetail = KgEndpoint(
+      'https://openapi.kugou.com', '/kmr/v3/author',
+      router: 'openapi.kugou.com');
+  static const authorAudios = KgEndpoint(
+      'https://openapi.kugou.com', '/kmr/v1/audio_group/author',
+      router: 'openapi.kugou.com');
+  static const youthOneDayVip =
+      KgEndpoint(KgConfig.hostGateway, '/youth/v1/recharge/receive_vip_listen_song');
+  static const youthUpgradeVip =
+      KgEndpoint(KgConfig.hostGateway, '/youth/v1/listen_song/upgrade_vip_reward');
+  static const youthMonthRecord =
+      KgEndpoint(KgConfig.hostGateway, '/youth/v1/activity/get_month_vip_record');
+  static const gradeInfo =
+      KgEndpoint('http://userinfo.user.kugou.com', '/v2/get_grade_info');
+  static const latestListenSongs =
+      KgEndpoint(KgConfig.hostGateway, '/playque/devque/v1/get_latest_songs');
   static const listAllFile = KgEndpoint(KgConfig.hostGateway, '/v4/get_list_all_file');
   static const userPlaylists = KgEndpoint(KgConfig.hostGateway, '/v7/get_all_list');
   static const claimDailyVip = KgEndpoint(
@@ -469,6 +486,137 @@ class KgReadApi {
       'key': loginKey,
       'mid': identity.mid,
     });
+  }
+
+  // ---------------- 决策②补齐 ----------------
+
+  /// 歌手详情（openapi /kmr/v3/author，kg-tid=36）。
+  Future<Map<String, dynamic>> authorDetail(String authorId) => _post(
+        KgEndpoints.authorDetail,
+        {'author_id': authorId},
+        extraHeaders: const {'kg-tid': '36'},
+      );
+
+  /// 歌手歌曲（openapi /kmr/v1/audio_group/author，kg-tid=220，sort=new→2/hot→1）。
+  Future<Map<String, dynamic>> authorAudios(String authorId,
+      {int page = 1, int pageSize = 30, bool hot = false}) {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    return _post(
+      KgEndpoints.authorAudios,
+      {
+        'appid': '${identity.appid}',
+        'clientver': '${identity.clientver}',
+        'mid': identity.mid,
+        'clienttime': now,
+        'key': loginKey,
+        'author_id': authorId,
+        'pagesize': pageSize,
+        'page': page,
+        'sort': hot ? 1 : 2,
+        'area_code': 'all',
+      },
+      extraHeaders: const {'kg-tid': '220'},
+    );
+  }
+
+  /// 领取当天 VIP（youth）。
+  Future<Map<String, dynamic>> youthOneDayVip() {
+    final today = DateTime.now().toString().substring(0, 10);
+    return _post(
+      KgEndpoints.youthOneDayVip,
+      const {},
+      query: {'source_id': '90139', 'receive_day': today},
+    );
+  }
+
+  /// 听歌升级 VIP 奖励（youth）。
+  Future<Map<String, dynamic>> youthUpgradeVip() => _post(
+        KgEndpoints.youthUpgradeVip,
+        const {},
+        query: {'kugouid': identity.userid, 'ad_type': '1'},
+      );
+
+  /// 当月已领 VIP 记录（youth）。
+  Future<Map<String, dynamic>> youthMonthRecord() => _get(
+        KgEndpoints.youthMonthRecord,
+        const {'latest_limit': '100'},
+      );
+
+  /// 继续播放（playque）。
+  Future<Map<String, dynamic>> latestListenSongsRaw({int pageSize = 30}) =>
+      _post(KgEndpoints.latestListenSongs, {
+        'area_code': '1',
+        'sources': ['pc', 'mobile', 'tv', 'car'],
+        'userid': int.tryParse(identity.userid) ?? 0,
+        'ret_info': 1,
+        'token': identity.token,
+        'pagesize': pageSize,
+      });
+
+  /// 听歌等级上报/查询（userinfo.user，无签名、特殊 clientver，RSA 裸 p）。
+  ///
+  /// [diffSec] 为空是查询模式；带上则为增量上报。
+  Future<Map<String, dynamic>> gradeInfo({int? dSec, int? diffSec}) async {
+    const gradeClientVer = 10597;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final uid = int.tryParse(identity.userid) ?? 0;
+    final isReport = dSec != null && diffSec != null;
+    final body = <String, Object?>{
+      'mid': identity.mid,
+      'type': 1,
+      'uuid': identity.uuid.isEmpty ? '-' : identity.uuid,
+      'userid': uid,
+      if (isReport) ...{
+        'd_sec': dSec,
+        'diff_sec': diffSec,
+        'y_type': 0,
+        'm_type': 0,
+      },
+    };
+    final payload = isReport
+        ? {
+            'token': identity.token,
+            'md5': KgCrypto.md5Hex('$dSec${diffSec}00'),
+          }
+        : {'clienttime': now, 'userid': uid};
+    final p = KgCrypto.rsaRawHex(
+      n: BigInt.parse(KgLoginKeys.rsaN, radix: 16),
+      e: KgLoginKeys.rsaE,
+      data: jsonEncode(payload),
+    ).toUpperCase();
+    body['p'] = p;
+    body['appid'] = '${identity.appid}';
+    body['clientver'] = '$gradeClientVer';
+    body['clienttime'] = now;
+    // 注意：该链路 salt 拼的是固定 clientver，且整个请求不走 Default 签名。
+    body['key'] = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}$gradeClientVer$now');
+
+    // 无签名链路：绕过 KgRequestBuilder 的签名注入。
+    final uri =
+        Uri.parse('${KgEndpoints.gradeInfo.host}${KgEndpoints.gradeInfo.path}')
+            .replace(queryParameters: {'dfid': identity.dfid});
+    final res = await _client
+        .post(
+          uri,
+          headers: {
+            'User-Agent': KgConfig.uaLite,
+            'Content-Type': 'application/json; charset=utf-8',
+            ...KgConfig.riskHeaders,
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(KgConfig.requestTimeout);
+    if (res.statusCode != 200) {
+      throw StateError('HTTP ${res.statusCode} ${KgEndpoints.gradeInfo.path}');
+    }
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is! Map<String, dynamic>) {
+      throw StateError('听歌等级响应异常');
+    }
+    return json;
   }
 
   /// 用户资料（需登录）。
@@ -1216,6 +1364,15 @@ class KgReadApi {
         duration: (item['Duration'] as num?) == null
             ? null
             : Duration(seconds: (item['Duration'] as num).toInt()),
+        // Singers[] 供歌手页跳转（openapi /kmr/v3/author，id 如 张学友=3521）。
+        artists: [
+          for (final s in (item['Singers'] as List? ?? const [])
+              .whereType<Map>())
+            ArtistRef(
+              id: '${s['id'] ?? ''}',
+              name: '${s['name'] ?? ''}',
+            ),
+        ],
       ));
     }
     return songs;

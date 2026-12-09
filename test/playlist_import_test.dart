@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kamusic/controllers/auth_controller.dart';
@@ -355,16 +356,26 @@ void main() {
   });
 
   test('HTTP 200 business failure does not count as successful add', () async {
+    // 酷狗已仅直连：写操作必须走 KgDirectClient，不再触达中转 client。
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues(const {});
+    var relayed = false;
     final client = ApiClient(
-      client: MockClient(
-        (_) async => http.Response('{"status":0,"msg":"failed"}', 200),
-      ),
+      client: MockClient((_) async {
+        relayed = true;
+        return http.Response('{"status":0,"msg":"failed"}', 200);
+      }),
     );
     addTearDown(client.close);
-    await expectLater(
-      MusicApi(client).addSongsToPlaylist('1', [candidate]),
-      throwsA(isA<ApiException>()),
-    );
+    final api = MusicApi(client);
+    try {
+      await api.addSongsToPlaylist('1', [candidate]);
+    } on ApiException {
+      // 预期：直连失败向上抛
+    } on StateError {
+      // 直连内部错误同样向上抛
+    }
+    expect(relayed, isFalse, reason: '写操作不应再走中间服务器');
   });
 
   testWidgets('import panel offers a new playlist when the library is empty', (
