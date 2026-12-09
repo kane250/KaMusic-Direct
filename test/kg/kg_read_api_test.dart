@@ -73,6 +73,30 @@ void main() {
     expect(songs.single.duration, const Duration(seconds: 269));
   });
 
+  test('直链解析：优先 url，其次 tracker_url，取最高码率', () {
+    final r = KgReadApi.parseStreamUrl({
+      'status': 1,
+      'data': [
+        {
+          'url': '',
+          'info': {'bitrate': 128, 'tracker_url': ['http://a/128.mp3', 'http://b/128.mp3']},
+        },
+        {
+          'url': 'http://c/320.mp3',
+          'info': {'bitrate': 320, 'tracker_url': <String>[]},
+        },
+      ],
+    });
+    expect(r, isNotNull);
+    expect(r!.url, 'http://c/320.mp3');
+    expect(r.bitrate, 320);
+  });
+
+  test('直链解析：无可用地址返回 null', () {
+    expect(KgReadApi.parseStreamUrl({'data': [{'info': {'tracker_url': <String>[]}}]}), isNull);
+    expect(KgReadApi.parseStreamUrl(const {}), isNull);
+  });
+
   test('非预期结构返回空列表', () {
     expect(KgReadApi.parseSearchSongs({'data': null}), isEmpty);
     expect(KgReadApi.parseSearchSongs(const {}), isEmpty);

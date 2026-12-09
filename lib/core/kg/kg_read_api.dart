@@ -294,6 +294,50 @@ class KgReadApi {
     });
   }
 
+  /// 解析可直接播放的直链：优先取 v6 的 url，其次取 info.tracker_url 里码率最高的一条。
+  Future<({String url, int bitrate})?> streamUrl(
+    String hash, {
+    String albumAudioId = '',
+    String token = '',
+    String vipToken = '',
+    int vipType = 0,
+    String userId = '0',
+  }) async {
+    final json = await playUrlV6(
+      hash,
+      albumAudioId: albumAudioId,
+      token: token,
+      vipToken: vipToken,
+      vipType: vipType,
+      userId: userId,
+    );
+    return parseStreamUrl(json);
+  }
+
+  /// 从 v6 响应中挑出最佳直链（纯函数，便于单测）。
+  static ({String url, int bitrate})? parseStreamUrl(Map<String, dynamic> json) {
+    final data = json['data'];
+    if (data is! List || data.isEmpty) return null;
+    String bestUrl = '';
+    var bestBitrate = 0;
+    for (final item in data.whereType<Map>()) {
+      final info = item['info'];
+      final bitrate = info is Map ? (info['bitrate'] as num?)?.toInt() ?? 0 : 0;
+      final direct = '${item['url'] ?? ''}';
+      final trackers = info is Map ? info['tracker_url'] : null;
+      final candidate = direct.isNotEmpty
+          ? direct
+          : (trackers is List && trackers.isNotEmpty ? '${trackers.first}' : '');
+      if (candidate.isEmpty) continue;
+      if (candidate.isNotEmpty && bitrate >= bestBitrate) {
+        bestUrl = candidate;
+        bestBitrate = bitrate;
+      }
+    }
+    if (bestUrl.isEmpty) return null;
+    return (url: bestUrl, bitrate: bestBitrate);
+  }
+
   /// 音质权限（匿名可用）。
   Future<Map<String, dynamic>> privilegeLite(String hash, {String albumId = '0'}) =>
       _post(KgEndpoints.privilegeLite, {
