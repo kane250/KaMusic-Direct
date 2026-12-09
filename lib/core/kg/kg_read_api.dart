@@ -30,6 +30,10 @@ class KgEndpoints {
   static const lyricDownload = KgEndpoint(KgConfig.hostLyrics, '/download');
   static const rankList = KgEndpoint(KgConfig.hostGateway, '/ocean/v6/rank/list');
   static const rankAudio = KgEndpoint(KgConfig.hostGateway, '/openapi/kmr/v2/rank/audio');
+  static const albumSongs =
+      KgEndpoint(KgConfig.hostGateway, '/v1/album_audio/lite', router: 'openapi.kugou.com');
+  static const artistDetail =
+      KgEndpoint(KgConfig.hostGateway, '/kmr/v3/author', router: 'openapi.kugou.com');
   static const sheetHot =
       KgEndpoint(KgConfig.hostGateway, '/miniyueku/v1/opern_square/get_home_hot_opern');
   static const sheetDetail = KgEndpoint('https://miniyueku.kugou.com', '/v1/opern/detail');
@@ -233,6 +237,48 @@ class KgReadApi {
     return parseKmrSongs(list);
   }
 
+  /// 专辑曲目。
+  Future<List<Song>> albumSongs(String albumId,
+      {int page = 1, int pageSize = 30}) async {
+    final json = await _post(
+      KgEndpoints.albumSongs,
+      {'album_id': albumId, 'is_buy': 0, 'page': page, 'pagesize': pageSize},
+      extraHeaders: const {'kg-tid': '255'},
+    );
+    final data = json['data'];
+    final list = data is Map ? data['songlist'] ?? data['songs'] ?? data['info'] : data;
+    if (list is! List) return const [];
+    return parseKmrSongs(list);
+  }
+
+  /// 歌手详情。
+  Future<Map<String, dynamic>> artistDetail(String authorId) => _post(
+        KgEndpoints.artistDetail,
+        {'author_id': authorId},
+        extraHeaders: const {'kg-tid': '36'},
+      );
+
+  Future<Map<String, dynamic>> _post(
+    KgEndpoint ep,
+    Map<String, Object?> body, {
+    Map<String, String> extraHeaders = const {},
+  }) async {
+    final req = KgRequestBuilder.build(
+      baseUrl: ep.host,
+      path: ep.path,
+      identity: identity,
+      router: ep.router,
+      body: jsonEncode(body),
+    );
+    final res = await _client
+        .post(req.uri, headers: {...req.headers, ...extraHeaders}, body: req.body)
+        .timeout(KgConfig.requestTimeout);
+    if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode} ${ep.path}');
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is! Map<String, dynamic>) throw StateError('响应异常 ${ep.path}');
+    return json;
+  }
+
   static String? _fixImg(String url) =>
       url.isEmpty ? null : url.replaceAll('{size}', '400');
 
@@ -247,21 +293,38 @@ class KgReadApi {
           ? _firstNonEmpty([audio['hash_flac'], audio['hash_320'], audio['hash_128'], audio['hash_high'], audio['hash']])
           : '${item['hash'] ?? item['FileHash'] ?? ''}';
       if (hash.isEmpty) continue;
-      final title = '${item['songname'] ?? item['FileName'] ?? ''}';
+      final base = item['base'];
+      final authors = item['authors'];
+      final title = '${item['songname'] ?? (base is Map ? base['audio_name'] : null) ?? item['FileName'] ?? ''}';
       if (title.isEmpty) continue;
       songs.add(Song(
         id: hash,
         title: title,
-        artist: '${item['author_name'] ?? item['SingerName'] ?? ''}',
+        artist: _artistOf(item, base, authors),
         hash: hash,
-        albumId: item['album_id']?.toString(),
-        albumAudioId: item['album_audio_id']?.toString(),
+        albumId: (item['album_id'] ?? (base is Map ? base['album_id'] : null))?.toString(),
+        albumAudioId:
+            (item['album_audio_id'] ?? (base is Map ? base['album_audio_id'] : null))?.toString(),
         albumName: album is Map ? '${album['album_name'] ?? ''}' : null,
         coverUrl: _fixImg(album is Map ? '${album['cover'] ?? album['sizable_cover'] ?? ''}' : ''),
         duration: _durationOf(audio),
       ));
     }
     return songs;
+  }
+
+  static String _artistOf(Object? item, Object? base, Object? authors) {
+    final direct = item is Map ? '${item['author_name'] ?? item['SingerName'] ?? ''}' : '';
+    if (direct.isNotEmpty) return direct;
+    if (base is Map) {
+      final fromBase = '${base['author_name'] ?? ''}';
+      if (fromBase.isNotEmpty) return fromBase;
+    }
+    if (authors is List && authors.isNotEmpty) {
+      final first = authors.first;
+      if (first is Map) return '${first['author_name'] ?? ''}';
+    }
+    return '';
   }
 
   static String _firstNonEmpty(List<Object?> values) {

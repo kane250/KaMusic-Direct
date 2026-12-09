@@ -58,6 +58,21 @@ void main() {
     expect(songs.first.coverUrl, contains('/400/'));
   });
 
+  test('专辑曲目映射：base/audio_info/authors 嵌套', () {
+    final songs = KgReadApi.parseKmrSongs([
+      {
+        'base': {'audio_name': '晴天', 'author_name': '周杰伦', 'album_id': 966846, 'album_audio_id': 20505418},
+        'audio_info': {'hash': 'H1', 'duration_320': 269},
+        'authors': [{'author_name': '周杰伦', 'author_id': 3520}],
+      },
+    ]);
+    expect(songs.single.title, '晴天');
+    expect(songs.single.artist, '周杰伦');
+    expect(songs.single.hash, 'H1');
+    expect(songs.single.albumId, '966846');
+    expect(songs.single.duration, const Duration(seconds: 269));
+  });
+
   test('非预期结构返回空列表', () {
     expect(KgReadApi.parseSearchSongs({'data': null}), isEmpty);
     expect(KgReadApi.parseSearchSongs(const {}), isEmpty);
