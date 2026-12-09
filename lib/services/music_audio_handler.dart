@@ -7,6 +7,8 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../core/kg/kg_config.dart';
+
 import '../models/music_models.dart';
 import 'playback_guard.dart';
 
@@ -193,7 +195,11 @@ class MusicAudioHandler extends BaseAudioHandler
     }
     mediaItem.add(currentItem);
     if (url.startsWith('http://') || url.startsWith('https://')) {
-      await audioPlayer.setUrl(url);
+      // 酷狗 CDN 会校验 UA：接口层伪装了客户端身份，播放器默认的 ExoPlayer UA
+      // 会被拒（表现为取流成功但播放不起）。这里带上同源 UA。
+      await audioPlayer.setAudioSource(
+        AudioSource.uri(Uri.parse(url), headers: const {'User-Agent': KgConfig.uaLite}),
+      );
     } else {
       await audioPlayer.setAudioSource(AudioSource.file(url));
     }
