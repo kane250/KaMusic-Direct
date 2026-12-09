@@ -13,7 +13,6 @@ import 'qq_playlist_service.dart';
 class MusicApi {
   MusicApi(this._client);
 
-  static const _registerHint = '若没有账号请先在酷狗音乐概念版App注册';
 
   final ApiClient _client;
 
@@ -40,90 +39,6 @@ class MusicApi {
     }
   }
 
-  Future<void> sendLoginCode(String mobile) async {
-    final json = asMap(
-      await _client.post('/captcha/sent', query: {'mobile': mobile}),
-    );
-    if (!_isSuccess(json)) {
-      throw ApiException('发送验证码失败，$_registerHint${_failureSuffix(json)}');
-    }
-  }
-
-  Future<PhoneLoginResult> loginWithPhone({
-    required String mobile,
-    required String code,
-    String? userId,
-  }) async {
-    final json = asMap(
-      await _client.post(
-        '/login/cellphone',
-        body: {
-          'mobile': mobile,
-          'code': code,
-          if (userId != null && userId.isNotEmpty) 'userId': userId,
-        },
-      ),
-    );
-    if (_requiresUserSelection(json)) {
-      final accounts = asList(json['accounts'])
-          .whereType<Map>()
-          .map((item) => MobileLoginAccount.fromJson(asMap(item)))
-          .where((item) => item.userId.isNotEmpty)
-          .toList();
-      return PhoneLoginResult.accountSelection(
-        accounts: accounts,
-        message:
-            asString(json['message']) ?? asString(json['msg']) ?? '请选择需要登录的账号',
-        errorCode: asInt(json['errorCode'] ?? json['error_code']),
-      );
-    }
-    if (!_isSuccess(json)) {
-      throw ApiException('登录失败，$_registerHint${_failureSuffix(json)}');
-    }
-    final session = LoginSession.fromJson(json);
-    return PhoneLoginResult.success(
-      LoginSession(
-        userId: session.userId,
-        token: session.token,
-        t1: session.t1,
-        sessionId: _client.sessionId,
-      ),
-    );
-  }
-
-  Future<LoginSession> refreshToken({LoginSession? current}) async {
-    final query = <String, Object?>{};
-    final token = current?.token ?? _client.token;
-    final userId = current?.userId;
-    if (token != null && token.isNotEmpty) {
-      query['token'] = token;
-    }
-    if (userId != null && userId.isNotEmpty && userId != '0') {
-      query['userid'] = userId;
-    }
-    final json = asMap(await _client.post('/login/token', query: query));
-    final session = LoginSession.fromJson(json);
-    if (session.token == null || session.token!.isEmpty) {
-      throw ApiException('刷新登录凭证失败${_failureSuffix(json)}');
-    }
-    return LoginSession(
-      userId: (session.userId != null && session.userId != '0')
-          ? session.userId
-          : userId,
-      token: session.token,
-      t1: (session.t1 != null && session.t1!.isNotEmpty)
-          ? session.t1
-          : current?.t1 ?? _client.t1,
-      sessionId: _client.sessionId,
-      nickname: current?.nickname,
-      avatarUrl: current?.avatarUrl,
-    );
-  }
-
-  Future<void> logout() async {
-    await _client.post('/login/logout');
-  }
-
   Future<QrCodeInfo> getQrCode() async {
     // 酷狗仅直连：扫码二维码走官方 Web 域名。
     final qr = await KgDirectClient.instance.qrKey();
@@ -136,8 +51,10 @@ class MusicApi {
   }
 
   Future<UserProfile> userDetail() async {
-    final json = asMap(await _client.get('/user/detail'));
-    return UserProfile.fromJson(json);
+    // 酷狗仅直连：用户资料走官方 usercenter。
+    final profile = await KgDirectClient.instance.userDetail();
+    debugPrint('[KaMusic][kg] direct user detail ok');
+    return profile;
   }
 
   Future<List<PlaylistSummary>> userPlaylists({
@@ -227,16 +144,10 @@ class MusicApi {
   /// 返回酷狗当前的榜单集合，每项带前三首歌曲名用于卡片预览。
   /// 接口失败时向上抛出，由页面展示重试。
   Future<List<RankBoard>> rankBoards() async {
-    final raw = await _client.get('/rank/list', {'page': 1});
-    final json = asMap(raw);
-    final items = raw is List
-        ? raw
-        : asList(json['info'] ?? json['data'] ?? _firstListValue(json));
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(RankBoard.fromJson)
-        .where((board) => board.id.isNotEmpty)
-        .toList();
+    // 酷狗仅直连：榜单走官方 openapi。
+    final boards = await KgDirectClient.instance.rankBoards();
+    debugPrint('[KaMusic][kg] direct rank list n=${boards.length}');
+    return boards;
   }
 
   /// 排行榜歌曲（`/rank/audio`）。
@@ -247,28 +158,11 @@ class MusicApi {
     int page = 1,
     int pageSize = 100,
   }) async {
-    final raw = await _client.get('/rank/audio', {
-      'rankid': rankId,
-      'page': page,
-      'pagesize': pageSize,
-    });
-    final json = asMap(raw);
-    final items = raw is List
-        ? raw
-        : asList(
-            json['songlist'] ?? json['songs'] ?? json['data'] ??
-                _firstListValue(json),
-          );
-    final songs = items
-        .whereType<Map<String, dynamic>>()
-        .map(Song.fromRankAudio)
-        .where((song) => song.hash.isNotEmpty)
-        .toList();
-    return RankSongPage(
-      songs: songs,
-      total: asInt(json['total']) ?? songs.length,
-      rawItemCount: items.length,
-    );
+    // 酷狗仅直连：榜单曲目走官方 openapi。
+    final page_ = await KgDirectClient.instance
+        .rankSongs(rankId, page: page, pageSize: pageSize);
+    debugPrint('[KaMusic][kg] direct rank songs n=${page_.songs.length}');
+    return page_;
   }
 
   /// 新碟上架。
@@ -557,12 +451,10 @@ class MusicApi {
   /// 歌手页与搜索结果只拿得到专辑列表里的一行，`cover` 等字段常常残缺；
   /// 详情页据此补齐封面并展示专辑介绍。
   Future<AlbumDetail> albumDetail(String id) async {
-    final raw = await _client.get('/album/detail', {'id': id});
-    // ApiClient 已解包 data，正常是数组；兼容直接返回对象的情况。
-    final item = raw is List
-        ? (raw.isEmpty ? const <String, dynamic>{} : asMap(raw.first))
-        : asMap(raw);
-    return AlbumDetail.fromJson(item);
+    // 酷狗仅直连：专辑详情走 openapi kmr。
+    final detail = await KgDirectClient.instance.albumDetail(id);
+    debugPrint('[KaMusic][kg] direct album detail ok id=$id');
+    return detail;
   }
 
   Future<List<Song>> artistAudios(
@@ -587,7 +479,7 @@ class MusicApi {
   ///
   /// 详情页只持有各入口解析出来的 [Song]，而部分入口（私人 FM、排行榜、
   /// 云盘、推荐卡片等）本身不带专辑与发行信息，直接展示会全是「未知」。
-  /// 这里用 `/privilege/lite` 补齐专辑名/时长/封面，再用 `/album/detail`
+  /// 这里用直连 privilege/lite 补齐专辑名/时长/封面，再用直连专辑详情
   /// 补发行日期。任一步失败都返回已拿到的部分，调用方继续用本地字段兜底。
   Future<Song?> songDetail(Song song) async {
     if (song.source != SongSource.kugou ||
@@ -595,14 +487,13 @@ class MusicApi {
         song.hash.startsWith('ne_')) {
       return null;
     }
-    final raw = await _client.get('/privilege/lite', {
-      'hash': song.hash,
-      if ((song.albumId ?? '').isNotEmpty && song.albumId != '0')
-        'album_id': song.albumId,
-    });
-    final item = raw is List
-        ? (raw.isEmpty ? const <String, dynamic>{} : asMap(raw.first))
-        : asMap(raw);
+    // 酷狗仅直连。
+    final client = KgDirectClient.instance;
+    final raw = await client.privilegeLiteRaw(song.hash,
+        albumId: (song.albumId ?? '').isEmpty || song.albumId == '0'
+            ? null
+            : song.albumId);
+    final item = raw;
     if (item.isEmpty) return null;
 
     final info = asMap(item['info']);
@@ -619,12 +510,7 @@ class MusicApi {
         albumId != '0' &&
         (albumName == null || releaseDate == null)) {
       try {
-        final albumRaw = await _client.get('/album/detail', {'id': albumId});
-        final album = albumRaw is List
-            ? (albumRaw.isEmpty
-                  ? const <String, dynamic>{}
-                  : asMap(albumRaw.first))
-            : asMap(albumRaw);
+        final album = await client.albumDetailRaw(albumId);
         albumName ??= asString(album['album_name']);
         releaseDate ??= releaseDateFromString(album['publish_date']);
       } catch (_) {
@@ -686,57 +572,7 @@ class MusicApi {
         : allSongs;
   }
 
-  /// 用 `/privilege/lite` 批量补上专辑歌曲的数字 `album_audio_id`。
-  ///
-  /// `/album/songs` 只返回 `audio_info.hash`，而 `/song/url` 需要数字
-  /// `album_audio_id` 才能解析播放地址。不补的话「播放全部」拿不到地址。
-  /// 查询失败时保持原样，播放侧会退回只带 hash 的请求。
-  Future<List<Song>> _backfillAlbumAudioIds(List<Song> songs) async {
-    if (songs.isEmpty) return songs;
-    final pending = <String>{};
-    for (final song in songs) {
-      if (song.hash.isEmpty || song.hasNumericAlbumAudioId) continue;
-      pending.add(song.hash);
-    }
-    if (pending.isEmpty) return songs;
-
-    final hashes = pending.toList(growable: false);
-    final resolved = <String, String>{};
-    for (var start = 0; start < hashes.length; start += _privilegeBatchSize) {
-      final batch = hashes
-          .skip(start)
-          .take(_privilegeBatchSize)
-          .toList(growable: false);
-      try {
-        final raw = await _client.get('/privilege/lite', {
-          'hash': batch.join(','),
-        });
-        final items = raw is List ? raw : asList(asMap(raw)['data']);
-        for (final item in items) {
-          final map = asMap(item);
-          final hash = asString(map['hash']);
-          final audioId = asString(map['album_audio_id']);
-          // 只要数字 ID：hash 形式的值传给 /song/url 同样解析不出地址
-          if (hash == null || hash.isEmpty) continue;
-          if (audioId == null || int.tryParse(audioId) == null) continue;
-          resolved.putIfAbsent(hash, () => audioId);
-        }
-      } catch (_) {
-        // 补查失败不影响列表展示
-      }
-    }
-    if (resolved.isEmpty) return songs;
-
-    return [
-      for (final song in songs)
-        resolved[song.hash] == null
-            ? song
-            : song.copyWith(albumAudioId: resolved[song.hash]!),
-    ];
-  }
-
   /// `/privilege/lite` 单次批量查询的 hash 数量上限。
-  static const _privilegeBatchSize = 50;
 
   /// `/album/songs` 单页最大条数。
   ///
@@ -748,29 +584,9 @@ class MusicApi {
     int page = 1,
     int pageSize = 30,
   }) async {
-    final raw = await _client.get('/album/songs', {
-      'id': id,
-      'page': page,
-      'pagesize': pageSize.clamp(1, _albumSongsMaxPageSize),
-    });
-    final json = asMap(raw);
-    final items = raw is List
-        ? raw
-        : asList(
-            json['songs'] ??
-                json['data'] ??
-                json['info'] ??
-                _firstListValue(json),
-          );
-    final songs = items
-        .whereType<Map<String, dynamic>>()
-        .map(Song.fromAlbum)
-        .where((song) => song.hash.isNotEmpty)
-        .toList();
-    return SongPage(
-      songs: await _backfillAlbumAudioIds(songs),
-      rawItemCount: items.length,
-    );
+    // 酷狗仅直连：专辑曲目走 openapi kmr。
+    return KgDirectClient.instance
+        .albumSongPage(id, page: page, pageSize: pageSize);
   }
 
   Object? _firstListValue(Map<String, dynamic> json) {
@@ -788,36 +604,12 @@ class MusicApi {
     return null;
   }
 
-  Future<MusicCommentResponse> musicComments(
-    String mixsongid, {
-    int page = 1,
-    int pageSize = 30,
-  }) async {
-    final json = asMap(
-      await _client.get('/comment/music', {
-        'mixsongid': mixsongid,
-        'page': page,
-        'pagesize': pageSize,
-      }),
-    );
-    return MusicCommentResponse.fromJson(json);
-  }
-
   /// 获取相似歌单。
   Future<List<PlaylistSummary>> similarPlaylists(String id) async {
-    final raw = await _client.get('/playlist/similar', {'ids': id});
-    final json = asMap(raw);
-    final groups = asList(json['data'])
-        .whereType<Map<String, dynamic>>()
-        .toList();
-    final items = groups.isEmpty
-        ? const <Map<String, dynamic>>[]
-        : asList(groups.first['collection_list'])
-            .whereType<Map<String, dynamic>>();
-    return items
-        .map(PlaylistSummary.fromSimilar)
-        .where((playlist) => playlist.id.isNotEmpty)
-        .toList();
+    // 酷狗仅直连：相似歌单走官方 pubsongs。
+    final similar = await KgDirectClient.instance.similarPlaylists(id);
+    debugPrint('[KaMusic][kg] direct similar playlists n=${similar.length}');
+    return similar;
   }
   Future<PlaylistSummary> playlistInfo(String id) async {
     // 酷狗仅直连，无中间服务器回退。仅在「我的歌单」内反查；
@@ -877,7 +669,11 @@ class MusicApi {
     int? initialVersion;
     var page = 1;
     while (true) {
-      final data = await _playlistTrackData(id, page: page, pageSize: pageSize);
+      final data = await KgDirectClient.instance.playlistTrackData(
+        id,
+        page: page,
+        pageSize: pageSize,
+      );
       final items = data['songs'];
       final count = asInt(data['count']);
       final offset = asInt(data['begin_idx']);
@@ -912,7 +708,11 @@ class MusicApi {
     if (page > 1 && initialVersion != null) {
       // Only the first page exposes the playlist version. Recheck it after
       // paging to detect changes that leave the track count unchanged.
-      final data = await _playlistTrackData(id, page: 1, pageSize: 1);
+      final data = await KgDirectClient.instance.playlistTrackData(
+        id,
+        page: 1,
+        pageSize: 1,
+      );
       final version = asInt(asMap(data['list_info'])['list_ver']);
       final count = asInt(data['count']);
       if (version != initialVersion ||
@@ -925,42 +725,16 @@ class MusicApi {
     return songs;
   }
 
-  Future<Map<String, dynamic>> _playlistTrackData(
-    String id, {
-    required int page,
-    required int pageSize,
-  }) async => asMap(
-    await _client.get('/playlist/track/all', {
-      'id': id,
-      'page': page,
-      'pagesize': pageSize,
-    }),
-  );
-
   Future<SongPage> playlistSongPage(
     String id, {
     int page = 1,
     int pageSize = 80,
   }) async {
-    if (await KgDirectClient.instance.isEnabled()) {
-      try {
-        final songs = await KgDirectClient.instance
-            .playlistSongs(id, page: page, pageSize: pageSize);
-        debugPrint('[KaMusic][kg] direct playlist songs n=${songs.length} id=$id');
-        return SongPage(songs: songs, rawItemCount: songs.length);
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct playlist songs failed: $error');
-        throw ApiException('直连获取歌单曲目失败：$error');
-      }
-    }
-    final json = await _playlistTrackData(id, page: page, pageSize: pageSize);
-    final items = asList(json['songs']);
-    final songs = items
-        .whereType<Map<String, dynamic>>()
-        .map(Song.fromPlaylist)
-        .where((song) => song.hash.isNotEmpty)
-        .toList();
-    return SongPage(songs: songs, rawItemCount: items.length);
+    // 酷狗仅直连：歌单曲目分页走官方接口。
+    final songs = await KgDirectClient.instance
+        .playlistSongs(id, page: page, pageSize: pageSize);
+    debugPrint('[KaMusic][kg] direct playlist songs n=${songs.length} id=$id');
+    return SongPage(songs: songs, rawItemCount: songs.length);
   }
 
   Future<PlaylistDetail> playlistDetail(String id) async {
@@ -981,54 +755,25 @@ class MusicApi {
   /// 片段数组 `[{...}]`，不能再按 `{'data': [...]}` 去取一次，
   /// 否则永远是空（之前所有歌都提示“暂无高潮片段”就是这个原因）。
   Future<SongClimax?> songClimax(String hash) async {
-    final raw = await _client.get('/song/climax', {'hash': hash});
-    // 兼容两种形态：已解包的数组，或仍带 data 字段的对象
-    final list = raw is List
-        ? raw
-        : asList(asMap(raw)['data']);
-    for (final item in list) {
-      if (item is Map) {
-        final climax = SongClimax.fromJson(asMap(item));
-        if (climax.isValid) return climax;
-      }
-    }
-    return null;
+    // 酷狗仅直连：高潮片段走官方 expendablekmrcdn。
+    final climax = await KgDirectClient.instance.songClimax(hash);
+    debugPrint('[KaMusic][kg] direct climax ok=${climax != null}');
+    return climax;
   }
   Future<PlayUrl> songUrl(
     Song song, {
     AudioQuality quality = AudioQuality.standard,
     bool hashOnly = false,
   }) async {
-    // 直连取流（云盘/本地不走）；失败退回原链路。
-    if (song.source == SongSource.kugou &&
-        !song.isCloudDrive &&
-        await KgDirectClient.instance.isEnabled()) {
-      try {
-        final direct = await KgDirectClient.instance.songUrl(song, quality: quality);
-        debugPrint('[KaMusic][kg] direct url bitrate=${direct.actualBr} ${song.title}');
-        return direct;
-      } catch (error) {
-        debugPrint('[KaMusic][kg] direct songUrl failed: $error');
-        // 不给回退：VIP/版权曲目在直连侧无地址，明确告知用户。
-        throw ApiException('该歌曲需要会员权益或暂时不可用（直连无播放地址）');
-      }
+    if (song.source == SongSource.kugou && !song.isCloudDrive) {
+      // 酷狗仅直连：不给回退，VIP/版权曲目明确告知用户。
+      final direct =
+          await KgDirectClient.instance.songUrl(song, quality: quality);
+      debugPrint(
+          '[KaMusic][kg] direct url bitrate=${direct.actualBr} ${song.title}');
+      return direct;
     }
-    // `album_audio_id` 必须是数字 ID；旧缓存里可能残留用 hash 冒充的值，
-    // 直接传给 `/song/url` 会让服务端解析失败、返回空地址，这种情况下
-    // 省略该参数（只带 hash），避免把整首歌的解析都带坏。
-    final json = asMap(
-      await _client.get('/song/url', {
-        'hash': song.hash,
-        'quality': quality.apiValue,
-        if (!hashOnly) ...{
-          'album_id': song.albumId,
-          if (song.hasNumericAlbumAudioId)
-            'album_audio_id': song.albumAudioId,
-        },
-        'free_part': false,
-      }),
-    );
-    return PlayUrl.fromJson(json);
+    throw ApiException('该歌曲需要会员权益或暂时不可用（直连无播放地址）');
   }
 
   /// 获取云盘歌曲列表（分页）。
@@ -1139,103 +884,22 @@ class MusicApi {
     return;
   }
 
-  bool _isSuccess(Map<String, dynamic> json) {
-    return asInt(json['status']) == 1;
-  }
-
-  bool _requiresUserSelection(Map<String, dynamic> json) {
-    final requiresUserSelection = json['requiresUserSelection'];
-    if (requiresUserSelection is bool) {
-      return requiresUserSelection;
-    }
-    final errorCode = asInt(json['errorCode'] ?? json['error_code']);
-    final accounts = asList(json['accounts']);
-    return errorCode == 34175 && accounts.isNotEmpty;
-  }
-
-  String _failureSuffix(Map<String, dynamic> json) {
-    final message =
-        asString(json['msg']) ??
-        asString(json['message']) ??
-        asString(json['errmsg']) ??
-        asString(json['error']) ??
-        asString(json['error_msg']);
-    if (message != null) {
-      return '：$message';
-    }
-
-    final errorCode =
-        asString(json['error_code']) ??
-        asString(json['errcode']) ??
-        asString(json['code']);
-    if (errorCode != null) {
-      return '（错误码：$errorCode）';
-    }
-
-    return '';
-  }
-
   Future<List<SearchHotCategory>> searchHotKeywords() async {
-    final raw = await _client.get('/search/hot');
-    final json = asMap(raw);
-    // `ApiClient` 已解包 data，热词列表可能直接是数组
-    final items = raw is List
-        ? raw
-        : asList(json['list'] ?? json['data'] ?? json['hot']);
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(SearchHotCategory.fromJson)
-        .toList();
+    // 酷狗仅直连：热搜分组走官方 msearch。
+    final categories = await KgDirectClient.instance.searchHotKeywords();
+    debugPrint('[KaMusic][kg] direct search hot n=${categories.length}');
+    return categories;
   }
 
   /// 搜索联想词。
   ///
-  /// 响应原始结构是按分组组织的：`data[0].RecordDatas[].HintInfo`，
-  /// 但 [ApiClient] 已经把 `data` 解包，所以这里拿到的是分组数组本身；
-  /// 仍需兼容未解包的 `{data: [...]}` 与更早的平铺 `music` 结构。
-  ///
   /// 后面的 MV、专辑分组会带「歌手 - 专辑」这类内容，混进搜索框会很吵，
   /// 因此只取主分组，主分组为空时才退回其它分组兜底。
   Future<List<String>> searchSuggest(String keywords) async {
-    final raw = await _client.get('/search/suggest', {'keywords': keywords});
-
-    final List groups;
-    if (raw is List) {
-      groups = raw;
-    } else {
-      final json = asMap(raw);
-      if (json['data'] is List) {
-        // 未解包的情况
-        groups = asList(json['data']);
-      } else {
-        // 兼容更早的平铺结构
-        return asList(json['music'])
-            .whereType<Map<String, dynamic>>()
-            .map((item) => asString(item['keyword']) ?? '')
-            .where((k) => k.isNotEmpty)
-            .toList();
-      }
-    }
-    if (groups.isEmpty) return const [];
-
-    List<String> readGroup(Object? group) => asList(asMap(group)['RecordDatas'])
-        .whereType<Map>()
-        .map((item) => asString(asMap(item)['HintInfo']) ?? '')
-        .where((hint) => hint.isNotEmpty)
-        .toList();
-
-    final primary = readGroup(groups.first);
-    final source = primary.isNotEmpty
-        ? primary
-        : groups.skip(1).expand(readGroup).toList();
-
-    final result = <String>[];
-    final seen = <String>{};
-    for (final hint in source) {
-      // 同一关键词重复出现时只保留一次
-      if (seen.add(hint)) result.add(hint);
-    }
-    return result;
+    // 酷狗仅直连：联想词走官方 searchtip。
+    final hints = await KgDirectClient.instance.searchSuggest(keywords);
+    debugPrint('[KaMusic][kg] direct search suggest n=${hints.length}');
+    return hints;
   }
 
   Future<List<Song>> searchSongs(
@@ -1258,31 +922,17 @@ class MusicApi {
 
   /// 搜索专辑（酷狗）。
   ///
-  /// 与 [searchSongs] 共用 `/search` 接口，`type=album` 返回专辑列表。
+  /// complexsearch 的 album 分组，条目字段与 `/artist/albums` 同构。
   Future<List<ArtistAlbum>> searchAlbums(
     String keywords, {
     int page = 1,
     int pageSize = 30,
   }) async {
-    final raw = await _client.get('/search', {
-      'keywords': keywords,
-      'page': page,
-      'pagesize': pageSize,
-      'type': 'album',
-    });
-    // API returns either a plain array or { albums: [...] }
-    final List albums;
-    if (raw is List) {
-      albums = raw;
-    } else {
-      final json = asMap(raw);
-      albums = asList(json['albums'] ?? json['album'] ?? json['lists']);
-    }
-    return albums
-        .whereType<Map<String, dynamic>>()
-        .map(ArtistAlbum.fromJson)
-        .where((album) => album.id.isNotEmpty)
-        .toList();
+    // 酷狗仅直连：专辑搜索走 complexsearch。
+    final albums = await KgDirectClient.instance
+        .searchAlbums(keywords, page: page, pageSize: pageSize);
+    debugPrint('[KaMusic][kg] direct search albums n=${albums.length}');
+    return albums;
   }
 
   /// 解析网易云歌曲的播放/下载地址（免登录，只覆盖免费全曲）。
@@ -1532,19 +1182,16 @@ class MusicApi {
       }
     }
 
-    final candidate = await _searchLyricCandidate(song);
-    _debugLyricLogObject('selected candidate', candidate);
-    if (candidate == null) {
-      _debugLyricLog('no lyric candidate found');
+    if (song.hash.isEmpty || song.hash.startsWith('ne_')) {
       return const [];
     }
-
-    final krcLyrics = await _lyricByFormat(candidate, 'krc');
-    if (krcLyrics.isNotEmpty) {
-      return krcLyrics;
-    }
-
-    return _lyricByFormat(candidate, 'lrc');
+    // 酷狗仅直连：歌词搜索 + 下载 + KRC 解码一体化。
+    final content = await KgDirectClient.instance.lyric(
+      hash: song.hash,
+      keyword: '${song.artist} ${song.title}'.trim(),
+    );
+    if (content.isEmpty) return const [];
+    return parseLyrics(content);
   }
 
   Future<List<LyricLine>> _netEaseLyrics(Song song) async {
@@ -1564,172 +1211,6 @@ class MusicApi {
       return const [];
     }
   }
-
-  Future<Map<String, dynamic>?> _searchLyricCandidate(Song song) async {
-    if (song.hash.isNotEmpty && !song.hash.startsWith('ne_')) {
-      final query = <String, Object?>{
-        'hash': song.hash,
-        if (song.albumAudioId != null && song.albumAudioId!.isNotEmpty)
-          'album_audio_id': song.albumAudioId,
-      };
-      _debugLyricLogObject('search query', query);
-      final searchJson = await _client.get('/search/lyric', query);
-      _debugLyricLogObject('search response', searchJson);
-
-      final candidate = _findLyricCandidate(searchJson);
-      if (candidate != null) {
-        _debugLyricLog('search found candidate by hash');
-        return candidate;
-      }
-    }
-
-    final keywords = '${song.artist} ${song.title}'.trim();
-    if (keywords.isNotEmpty && song.title != '未知歌曲') {
-      try {
-        final searchJson = await _client.get('/search/lyric', {
-          'keywords': keywords,
-        });
-        final candidate = _findLyricCandidate(searchJson);
-        if (candidate != null) {
-          _debugLyricLog('search found candidate by keywords');
-          return candidate;
-        }
-      } catch (_) {}
-    }
-    return null;
-  }
-
-  Future<List<LyricLine>> _lyricByFormat(
-    Map<String, dynamic> candidate,
-    String format,
-  ) async {
-    final id =
-        asString(candidate['id']) ??
-        asString(candidate['lyrics_id']) ??
-        asString(candidate['lyric_id']) ??
-        asString(candidate['lyricid']);
-    final accessKey =
-        asString(candidate['accesskey']) ??
-        asString(candidate['access_key']) ??
-        asString(candidate['accessKey']);
-    if (id == null || accessKey == null) {
-      return const [];
-    }
-
-    final result = asMap(
-      await _client.get('/lyric', {
-        'id': id,
-        'accesskey': accessKey,
-        'fmt': format,
-        'decode': true,
-      }),
-    );
-    _debugLyricLogObject('$format lyric response keys', result.keys.toList());
-
-    final candidates = [
-      asString(result['decodedContent']),
-      asString(result['rawContent']),
-      asString(result['content']),
-    ].whereType<String>().toList();
-    _debugLyricLog('$format content candidate count=${candidates.length}');
-
-    candidates.sort(
-      (a, b) => _lyricContentScore(b).compareTo(_lyricContentScore(a)),
-    );
-    for (var index = 0; index < candidates.length; index++) {
-      final content = candidates[index];
-      _debugLyricContent(
-        '$format content[$index] score=${_lyricContentScore(content)} length=${content.length}',
-        content,
-      );
-      final lines = parseLyrics(content);
-      _debugLyricLog('$format content[$index] parsed lines=${lines.length}');
-      if (lines.isNotEmpty) {
-        return lines;
-      }
-    }
-    _debugLyricLog('$format lyric parsed no lines');
-    return const [];
-  }
-
-  Map<String, dynamic>? _findLyricCandidate(Object? value) {
-    final root = asMap(value);
-    final direct = _asLyricCandidate(root);
-    if (direct != null) {
-      return direct;
-    }
-
-    final candidates = [
-      root['candidates'],
-      root['candidate'],
-      root['list'],
-      root['lyrics'],
-      root['items'],
-      root['info'],
-      root['data'],
-    ];
-
-    for (final candidate in candidates) {
-      if (candidate is List && candidate.isNotEmpty) {
-        for (final item in candidate) {
-          final found = _findLyricCandidate(item);
-          if (found != null) {
-            return found;
-          }
-        }
-      }
-      if (candidate is Map) {
-        final found = _findLyricCandidate(candidate);
-        if (found != null) {
-          return found;
-        }
-      }
-    }
-
-    return null;
-  }
-
-  Map<String, dynamic>? _asLyricCandidate(Map<String, dynamic> value) {
-    final hasId =
-        asString(value['id']) != null ||
-        asString(value['lyrics_id']) != null ||
-        asString(value['lyric_id']) != null ||
-        asString(value['lyricid']) != null;
-    final hasAccessKey =
-        asString(value['accesskey']) != null ||
-        asString(value['access_key']) != null ||
-        asString(value['accessKey']) != null;
-    return hasId && hasAccessKey ? value : null;
-  }
-}
-
-String _normalizeLyricContent(String content) {
-  return content
-      .replaceFirst('\uFEFF', '')
-      .replaceAll('\r\n', '\n')
-      .replaceAll('\r', '\n')
-      .replaceAll(r'\r\n', '\n')
-      .replaceAll(r'\n', '\n');
-}
-
-List<LyricLine> parseLyrics(String? content) {
-  if (content == null || content.trim().isEmpty) {
-    return const [];
-  }
-
-  final normalized = _normalizeLyricContent(content);
-  final variants = _parseLyricVariants(
-    originalContent: normalized,
-  );
-  final krcLines = _parseKrc(normalized, variants: variants);
-  final parsed = krcLines.isNotEmpty
-      ? krcLines
-      : _mergeSameTimeTranslation(_parseLrc(normalized));
-  if (parsed.isEmpty) {
-    return const [];
-  }
-
-  return _mergeLyricVariants(parsed, variants);
 }
 
 List<LyricLine> parseNetEaseLyrics({
@@ -1990,29 +1471,6 @@ int _extractOffset(String content) {
     multiLine: true,
   ).firstMatch(content);
   return int.tryParse(match?.group(1) ?? '') ?? 0;
-}
-
-int _lyricContentScore(String content) {
-  var score = 0;
-  if (RegExp(
-    r'^\[\s*-?\d+\s*,\s*-?\d+\s*\].*<',
-    multiLine: true,
-  ).hasMatch(content)) {
-    score += 100;
-  }
-  if (RegExp(
-    r'^\[\s*-?\d+\s*,\s*-?\d+\s*\]',
-    multiLine: true,
-  ).hasMatch(content)) {
-    score += 60;
-  }
-  if (RegExp(r'\[\d{1,2}:\d{1,2}').hasMatch(content)) {
-    score += 40;
-  }
-  if (content.contains('[language:')) {
-    score += 10;
-  }
-  return score;
 }
 
 _ParsedLyricVariants _parseLyricVariants({
@@ -2335,14 +1793,6 @@ void _debugLyricLog(String message) {
   debugPrint('[KaMusic][lyrics] $message');
 }
 
-void _debugLyricLogObject(String label, Object? value) {
-  if (!AppConfig.debugLyrics || !kDebugMode) {
-    return;
-  }
-  final text = const JsonEncoder.withIndent('  ').convert(value);
-  _debugLyricContent(label, text);
-}
-
 void _debugLyricContent(String label, String content) {
   if (!AppConfig.debugLyrics || !kDebugMode) {
     return;
@@ -2401,4 +1851,34 @@ class NeteaseSongUrlResult {
     NeteaseUrlFailure.network => '网易云音源服务连接失败，请稍后重试',
     NeteaseUrlFailure.invalidResponse => '网易云音源返回异常，请稍后重试',
   };
+}
+
+String _normalizeLyricContent(String content) {
+  return content
+      .replaceFirst('\uFEFF', '')
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .replaceAll(r'\r\n', '\n')
+      .replaceAll(r'\n', '\n');
+}
+
+/// 解析 LRC/KRC 歌词文本（顶层工具函数，本地歌词服务同用）。
+List<LyricLine> parseLyrics(String? content) {
+  if (content == null || content.trim().isEmpty) {
+    return const [];
+  }
+
+  final normalized = _normalizeLyricContent(content);
+  final variants = _parseLyricVariants(
+    originalContent: normalized,
+  );
+  final krcLines = _parseKrc(normalized, variants: variants);
+  final parsed = krcLines.isNotEmpty
+      ? krcLines
+      : _mergeSameTimeTranslation(_parseLrc(normalized));
+  if (parsed.isEmpty) {
+    return const [];
+  }
+
+  return _mergeLyricVariants(parsed, variants);
 }

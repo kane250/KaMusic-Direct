@@ -25,6 +25,15 @@ class KgEndpoints {
       KgEndpoint(KgConfig.hostSearch, '/v3/search/song');
   static const searchHot = KgEndpoint(KgConfig.hostGateway, '/api/v3/search/hot_tab',
       router: 'msearch.kugou.com');
+  static const searchComplex =
+      KgEndpoint('https://complexsearch.kugou.com', '/v6/search/complex');
+  static const songClimax = KgEndpoint(
+      'https://expendablekmrcdn.kugou.com', '/v1/audio_climax/audio');
+  static const similarLists = KgEndpoint(
+      KgConfig.hostGateway, '/pubsongs/v1/kmr_get_similar_lists');
+  static const albumInfo = KgEndpoint(
+      'https://openapi.kugou.com', '/kmr/v2/albums',
+      router: 'openapi.kugou.com');
   static const searchSuggest = KgEndpoint(KgConfig.hostGateway, '/v2/getSearchTip',
       router: 'searchtip.kugou.com');
   static const lyricSearch = KgEndpoint(KgConfig.hostLyrics, '/v1/search');
@@ -136,22 +145,83 @@ class KgReadApi {
   Future<Map<String, dynamic>> searchHot() =>
       _get(KgEndpoints.searchHot, const {'navid': '1', 'plat': '2'});
 
+  /// 复合搜索（complexsearch，分组返回 song/album/author 等）。
+  Future<Map<String, dynamic>> searchComplex(String keyword,
+      {int page = 1, int pageSize = 30}) {
+    return _get(KgEndpoints.searchComplex, {
+      'platform': 'AndroidFilter',
+      'keyword': keyword,
+      'page': '$page',
+      'pagesize': '$pageSize',
+      'cursor': '0',
+    });
+  }
+
+  /// 相似歌单（pubsongs kmr_get_similar_lists，按 global_collection_id）。
+  Future<Map<String, dynamic>> similarLists(String globalCollectionId) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    return _post(KgEndpoints.similarLists, {
+      'appid': '${identity.appid}',
+      'clientver': '${identity.clientver}',
+      'clienttime': now,
+      'key': loginKey,
+      'userid': identity.userid,
+      'ugc': 1,
+      'show_list': 1,
+      'need_songs': 1,
+      'ids': [
+        {'global_collection_id': globalCollectionId},
+      ],
+    });
+  }
+
+  /// 单曲高潮片段（expendablekmrcdn，GET 查询参数带 data 数组）。
+  Future<Map<String, dynamic>> songClimax(String hash) {
+    return _get(KgEndpoints.songClimax, {
+      'data': '[{"hash":"$hash"}]',
+    });
+  }
+
+  /// 专辑详情（openapi /kmr/v2/albums，kg-tid=255）。
+  Future<Map<String, dynamic>> albumInfo(String albumId) => _post(
+        KgEndpoints.albumInfo,
+        {
+          'data': [
+            {'album_id': albumId},
+          ],
+          'is_buy': 0,
+          'fields':
+              'album_id,album_name,publish_date,sizable_cover,intro,language,is_publish,heat,type,quality,authors,exclusive,author_name,trans_param',
+        },
+        extraHeaders: const {'kg-tid': '255'},
+      );
+
   /// 搜索联想词。
+  /// 搜索联想词：只取主分组；主分组为空时回退其它分组（MV/专辑
+  /// 分组带「歌手 - 专辑」这类内容，混进搜索框会很吵）。
   Future<List<String>> searchSuggest(String keyword) async {
     final json = await _get(KgEndpoints.searchSuggest, {'keyword': keyword});
     final list = json['data'];
     if (list is! List) return const [];
-    final hints = <String>[];
-    for (final group in list.whereType<Map>()) {
-      final records = group['RecordDatas'];
-      if (records is List) {
-        for (final r in records.whereType<Map>()) {
-          final hint = '${r['HintInfo'] ?? ''}';
-          if (hint.isNotEmpty) hints.add(hint);
-        }
-      }
+
+    List<String> readGroup(Object? group) {
+      final records = group is Map ? group['RecordDatas'] : null;
+      if (records is! List) return const [];
+      return [
+        for (final r in records.whereType<Map>())
+          if ('${r['HintInfo'] ?? ''}'.isNotEmpty) '${r['HintInfo']}',
+      ];
     }
-    return hints;
+
+    final groups = list.whereType<Map>().toList();
+    if (groups.isEmpty) return const [];
+    final primary = readGroup(groups.first);
+    if (primary.isNotEmpty) {
+      return primary.toSet().toList();
+    }
+    return groups.skip(1).expand(readGroup).toSet().toList();
   }
 
   /// 取歌词文本：先按 hash 搜候选，再下载；krc 自动解码为 LRC 风格文本。
@@ -288,7 +358,21 @@ class KgReadApi {
   /// 歌单曲目。[beginIndex] 是起始索引，不是页码。
   Future<List<Song>> playlistSongs(String globalCollectionId,
       {int beginIndex = 0, int pageSize = 30}) async {
-    final json = await _get(KgEndpoints.playlistSongs, {
+    final json = await playlistSongsRaw(
+      globalCollectionId,
+      beginIndex: beginIndex,
+      pageSize: pageSize,
+    );
+    final data = json['data'];
+    final list = data is Map ? data['songs'] ?? data['info'] ?? data['list'] : data;
+    if (list is! List) return const [];
+    return parseListFileSongs(list);
+  }
+
+  /// 歌单曲目原始响应（导出等需要 count/begin_idx 的场景用）。
+  Future<Map<String, dynamic>> playlistSongsRaw(String globalCollectionId,
+      {int beginIndex = 0, int pageSize = 30}) {
+    return _get(KgEndpoints.playlistSongs, {
       'area_code': '1',
       'begin_idx': '$beginIndex',
       'plat': '1',
@@ -299,10 +383,6 @@ class KgReadApi {
       'pagesize': '$pageSize',
       'global_collection_id': globalCollectionId,
     });
-    final data = json['data'];
-    final list = data is Map ? data['songs'] ?? data['info'] ?? data['list'] : data;
-    if (list is! List) return const [];
-    return parseListFileSongs(list);
   }
 
   /// 概念版 VIP 信息（get_union_vip?busi_type=concept）。

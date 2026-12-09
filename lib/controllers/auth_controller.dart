@@ -372,49 +372,36 @@ class AuthController extends ChangeNotifier {
     return null;
   }
 
-  bool _hasMismatchedUserId(String? storedUserId, String? refreshedUserId) {
-    final stored = storedUserId?.trim() ?? '';
-    final refreshed = refreshedUserId?.trim() ?? '';
-    if (stored.isEmpty ||
-        stored == '0' ||
-        refreshed.isEmpty ||
-        refreshed == '0') {
-      return false;
-    }
-    return stored != refreshed;
-  }
 
   Future<void> refreshSession() async {
+    // 酷狗仅直连：会话刷新走 v5/login_by_token（直连 refresh）。
     if (session == null) return;
     final prefs = await SharedPreferences.getInstance();
-    final storedUserId = prefs.getString(_userIdKey);
     try {
-      final refreshed = await _api.refreshToken(current: session);
-      if (_hasMismatchedUserId(storedUserId, refreshed.userId)) {
-        await _clearSession();
-        return;
-      }
+      final kg = await KgDirectClient.instance
+          .refreshSession(session!.userId ?? '', session!.token ?? '');
+      if (!kg.isLoggedIn) return;
+      final refreshed = LoginSession(
+        userId: kg.userid,
+        token: kg.token,
+        t1: kg.t1,
+        nickname: session!.nickname,
+        avatarUrl: session!.avatarUrl,
+      );
       session = refreshed;
       _api.setSession(refreshed);
       await prefs.setString(_tokenKey, refreshed.token ?? '');
       await prefs.setString(_t1Key, refreshed.t1 ?? '');
-      if (refreshed.userId != null &&
-          refreshed.userId!.isNotEmpty &&
-          refreshed.userId != '0') {
-        await prefs.setString(_userIdKey, refreshed.userId!);
-      }
+      await prefs.setString(_userIdKey, refreshed.userId ?? '');
     } catch (_) {
-      // Refresh failed, continue with existing session
+      // 刷新失败，继续用现有会话；下次冷启动直连恢复失败会退出登录。
     }
   }
 
   Future<void> sendCode(String mobile) async {
     await _run(() async {
-      if (await KgDirectClient.instance.isEnabled()) {
-        await KgDirectClient.instance.sendCode(mobile);
-        return;
-      }
-      await _api.sendLoginCode(mobile);
+      // 酷狗仅直连：发码走官方 login 域。
+      await KgDirectClient.instance.sendCode(mobile);
     });
   }
 
@@ -431,19 +418,16 @@ class AuthController extends ChangeNotifier {
       await prefs.setString(_sessionIdKey, _api.clientSessionId ?? '');
       await prefs.setString(_userIdKey, session.userId ?? '');
 
-      // 扫码登录返回的 QrLoginStatusResponse 只有 token，缺少 t1。
-      // 后续 /user/detail 等接口需要 t1 header 鉴权，否则会失败导致
-      // profile/歌单拉取不到。这里先调 /login/token 刷新拿到 t1。
+      // 扫码登录直连返回的 token 缺 t1 时，用直连 token 刷新链路补齐。
       if (session.t1 == null || session.t1!.isEmpty) {
         try {
-          final refreshed = await _api.refreshToken(current: session);
-          if (refreshed.token != null && refreshed.token!.isNotEmpty) {
-            // 合并：保留扫码返回的 nickname/avatar，用刷新结果的 token/t1
+          final kg = await KgDirectClient.instance
+              .refreshSession(session.userId ?? '', session.token ?? '');
+          if (kg.isLoggedIn && kg.t1.isNotEmpty) {
             session = LoginSession(
-              userId: refreshed.userId ?? session.userId,
-              token: refreshed.token,
-              t1: refreshed.t1,
-              sessionId: _api.clientSessionId,
+              userId: kg.userid,
+              token: kg.token,
+              t1: kg.t1,
               nickname: session.nickname,
               avatarUrl: session.avatarUrl,
             );
@@ -451,7 +435,6 @@ class AuthController extends ChangeNotifier {
             _api.setSession(session);
             await prefs.setString(_tokenKey, session.token ?? '');
             await prefs.setString(_t1Key, session.t1 ?? '');
-            await prefs.setString(_sessionIdKey, _api.clientSessionId ?? '');
             await prefs.setString(_userIdKey, session.userId ?? '');
           }
         } catch (_) {
@@ -568,7 +551,7 @@ class AuthController extends ChangeNotifier {
     await KgDirectClient.instance.clearSession();
     await _run(() async {
       try {
-        await _api.logout();
+        // 酷狗仅直连：无中间服务器退出接口，本地清理即可。
       } finally {
         final prefs = await SharedPreferences.getInstance();
         final cacheKey = _playlistCacheKey;

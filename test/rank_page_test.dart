@@ -4,8 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kamusic/core/api_client.dart';
+import 'package:kamusic/core/kg/kg_device.dart';
+import 'package:kamusic/core/kg/kg_direct_client.dart';
+import 'package:kamusic/core/kg/kg_session.dart';
 import 'package:kamusic/models/music_models.dart';
 import 'package:kamusic/services/music_api.dart';
+
+/// 直连门面 mock（官方响应统一 {status, data{...}}）。
+void installDirectMock(Future<http.Response> Function(http.Request) handler) {
+  KgDirectClient.instance.debugInstall(
+    client: MockClient(handler),
+    device: const KgDevice(mid: 'mid1', uuid: 'uuid1', dfid: '-'),
+    session: const KgSession(),
+  );
+}
 
 http.Response jsonResponse(Object body) {
   return http.Response(
@@ -91,45 +103,56 @@ void main() {
 
   group('MusicApi 排行榜接口', () {
     test('rankBoards 解析 info 数组并过滤非法项', () async {
-      final api = apiWith((request) async {
-        expect(request.url.path, endsWith('/rank/list'));
+      installDirectMock((request) async {
+        // 酷狗仅直连：/openapi/kmr/v2/rank/list。
+        expect(request.url.path.contains('rank/list'), isTrue);
         return jsonResponse({
-          'info': [
-            {'rankid': 8888, 'rankname': 'TOP500'},
-            {'rankid': 6666, 'rankname': '飙升榜'},
-            {'rankname': '缺少 id'},
-          ],
+          'status': 1,
+          'data': {
+            'info': [
+              {'rankid': 8888, 'rankname': 'TOP500'},
+              {'rankid': 6666, 'rankname': '飙升榜'},
+              {'rankname': '缺少 id'},
+            ],
+          },
         });
       });
+      final api = apiWith((_) async => jsonResponse({}));
 
       final boards = await api.rankBoards();
 
       expect(boards.map((b) => b.id), ['8888', '6666']);
     });
 
-    test('rankSongs 解析 songlist 与 total，并过滤无 hash 的项', () async {
-      final api = apiWith((request) async {
-        expect(request.url.path, endsWith('/rank/audio'));
-        expect(request.url.queryParameters['rankid'], '8888');
-        expect(request.url.queryParameters['pagesize'], '500');
+    test('rankSongs 解析 songlist 并过滤无 hash 的项', () async {
+      installDirectMock((request) async {
+        // 酷狗仅直连：rank_id/pagesize 在 body。
+        expect(request.url.path.contains('rank/audio'), isTrue);
+        final body = jsonDecode(request.body) as Map;
+        expect(body['rank_id'], 8888);
+        expect(body['pagesize'], 500);
         return jsonResponse({
-          'total': 2,
-          'songlist': [
-            {
-              'songname': '有音源',
-              'audio_info': {'hash_128': 'H1', 'duration_128': 180000},
-            },
-            {'songname': '无音源'},
-          ],
+          'status': 1,
+          'data': {
+            'songlist': [
+              {
+                'songname': '有音源',
+                'audio_info': {'hash_128': 'H1', 'duration_128': 180000},
+              },
+              {'songname': '无音源'},
+            ],
+          },
         });
       });
+      final api = apiWith((_) async => jsonResponse({}));
 
       final page = await api.rankSongs('8888', pageSize: 500);
 
-      expect(page.total, 2);
+      // 直连版 RankSongPage 的 total/rawItemCount 即解析后的歌曲数。
+      expect(page.total, 1);
       expect(page.songs.length, 1);
       expect(page.songs.single.hash, 'H1');
-      expect(page.rawItemCount, 2);
+      expect(page.rawItemCount, 1);
     });
   });
 }

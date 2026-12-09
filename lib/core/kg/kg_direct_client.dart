@@ -24,7 +24,21 @@ class KgDirectClient {
 
   final KgDeviceStore _deviceStore = KgDeviceStore();
   final KgSessionStore _sessionStore = KgSessionStore();
-  final http.Client _http = http.Client();
+  http.Client _http = http.Client();
+
+  /// 测试注入口：替换内部 http client 与已加载的设备/会话，
+  /// 使直连门面在 widget 测试里不打真实网络。
+  @visibleForTesting
+  void debugInstall({
+    http.Client? client,
+    KgDevice? device,
+    KgSession? session,
+  }) {
+    if (client != null) _http = client;
+    if (device != null) _device = device;
+    if (session != null) _session = session;
+    _debugInstalled = true;
+  }
 
   KgDevice? _device;
   KgSession _session = const KgSession();
@@ -45,7 +59,11 @@ class KgDirectClient {
     await prefs.setBool(_enabledKey, value);
   }
 
+  bool _debugInstalled = false;
+
   Future<void> _warmUp() async {
+    // debugInstall 已装载设备/会话时跳过 SharedPreferences 读取。
+    if (_debugInstalled) return;
     _device ??= await _deviceStore.load();
     _session = await _sessionStore.load();
   }
@@ -56,6 +74,7 @@ class KgDirectClient {
     await _warmUp();
     final d = _device!;
     return KgReadApi(
+      client: _http,
       identity: KgIdentity(
         dfid: d.dfid,
         mid: d.mid,
@@ -169,6 +188,48 @@ class KgDirectClient {
       vipType: (data['vip_type'] as num?)?.toInt() ?? 0,
       vipToken: '${data['vip_token'] ?? ''}',
       nickname: '${data['nickname'] ?? ''}',
+    );
+    await _sessionStore.save(session);
+    _session = session;
+    return session;
+  }
+
+  /// token 刷新（v5/login_by_token）：补齐/续期 t1。
+  Future<KgSession> refreshSession(String userid, String token) async {
+    await _warmUp();
+    final d = _device!;
+    final install = KgInstallInfo(guid: d.guid, mac: _hex(32), dev: _dev());
+    final (req, aesKey) = KgLoginBuilder.refresh(
+      userid: userid,
+      token: token,
+      install: install,
+      identity: KgIdentity(
+        dfid: d.dfid,
+        mid: d.mid,
+        uuid: d.uuid,
+        userid: userid,
+        token: token,
+      ),
+    );
+    final res = await _http.post(req.uri, headers: req.headers, body: req.body);
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is! Map<String, dynamic>) throw StateError('刷新响应异常');
+    var data = (json['data'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+    if (json['status'] == 1 && data['secu_params'] is String) {
+      final plain = KgCrypto.aes256CbcDecryptHex(aesKey, data['secu_params'] as String);
+      final dec = jsonDecode(plain);
+      if (dec is Map) data = {...data, ...dec.cast<String, dynamic>()};
+    }
+    if (json['status'] != 1) {
+      throw StateError('${json['error'] ?? json['errmsg'] ?? '刷新失败(${json['error_code']})'}');
+    }
+    final session = KgSession(
+      userid: '${data['userid'] ?? userid}',
+      token: '${data['token'] ?? token}',
+      t1: '${data['t1'] ?? ''}',
+      vipType: (data['vip_type'] as num?)?.toInt() ?? 0,
+      vipToken: '${data['vip_token'] ?? ''}',
+      nickname: _session.nickname,
     );
     await _sessionStore.save(session);
     _session = session;
@@ -516,6 +577,271 @@ class KgDirectClient {
   }
 
   // ---------------- 歌手页 / 青年VIP / 听歌上报 / 继续播放 ----------------
+
+  /// 用户资料（需登录）。
+  Future<UserProfile> userDetail() async {
+    final api = await _api();
+    final json = await api.userInfo();
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    if (data == null) {
+      throw StateError('用户资料返回异常（status=${json['status']}）');
+    }
+    return UserProfile.fromJson(data);
+  }
+
+  /// 热搜分组。
+  Future<List<SearchHotCategory>> searchHotKeywords() async {
+    final api = await _api();
+    final json = await api.searchHot();
+    final data = json['data'];
+    final list = data is Map ? data['list'] ?? data['data'] : data;
+    if (list is! List) return const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(SearchHotCategory.fromJson)
+        .toList();
+  }
+
+  /// 搜索联想词。
+  Future<List<String>> searchSuggest(String keywords) async {
+    final api = await _api();
+    return api.searchSuggest(keywords);
+  }
+
+  /// 歌单逐行数据（导出用：含 songs/count/begin_idx/list_info 原始结构）。
+  Future<Map<String, dynamic>> playlistTrackData(String id,
+      {required int page, required int pageSize}) async {
+    final api = await _api();
+    if (id.startsWith('collection_')) {
+      final json = await api.playlistSongsRaw(
+        id,
+        beginIndex: (page - 1) * pageSize,
+        pageSize: pageSize,
+      );
+      final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+      // 对齐导出校验期望的字段名。
+      return {
+        'songs': data['songs'] ?? const [],
+        'count': data['count'],
+        'begin_idx': data['begin_idx'],
+        'status': 1,
+        'error_code': 0,
+        'list_info': data['list_info'],
+      };
+    }
+    final json = await api.listAllFileRaw(id, page: page, pageSize: pageSize);
+    final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return {
+      'songs': data['songs'] ?? const [],
+      'count': data['count'],
+      'begin_idx': data['begin_idx'],
+      'status': 1,
+      'error_code': 0,
+      'list_info': data['info'],
+    };
+  }
+
+  /// 歌词（直连搜索 + 下载 + KRC 解码，返回 LRC 文本）。
+  Future<String> lyric({String hash = '', String keyword = ''}) async {
+    final api = await _api();
+    return api.lyric(hash: hash, keyword: keyword);
+  }
+
+  /// 单曲高潮片段。
+  Future<SongClimax?> songClimax(String hash) async {
+    final api = await _api();
+    final json = await api.songClimax(hash);
+    final data = json['data'];
+    final list = data is List ? data : const [];
+    for (final item in list.whereType<Map>()) {
+      final climax =
+          SongClimax.fromJson(Map<String, dynamic>.from(item));
+      if (climax.isValid) return climax;
+    }
+    return null;
+  }
+
+  /// 批量按 hash 查 album_audio_id（privilege lite，hash 逗号拼接）。
+  Future<Map<String, String>> backfillAlbumAudioIds(List<Song> songs) async {
+    final api = await _api();
+    final resolved = <String, String>{};
+    for (final hash in songs.map((s) => s.hash).where((h) => h.isNotEmpty)) {
+      if (resolved.containsKey(hash)) continue;
+      try {
+        final json = await api.privilegeLite(hash);
+        final data = json['data'];
+        final items = data is List ? data : const [];
+        for (final item in items.whereType<Map>()) {
+          final map = Map<String, dynamic>.from(item);
+          final h = '${map['hash'] ?? ''}';
+          final audioId = '${map['album_audio_id'] ?? ''}';
+          if (h.isEmpty || int.tryParse(audioId) == null) continue;
+          resolved[h] = audioId;
+          break;
+        }
+      } catch (_) {
+        // 单曲补查失败不影响整体
+      }
+    }
+    return resolved;
+  }
+
+  /// 专辑歌曲（含 album_audio_id 补查）。
+  Future<SongPage> albumSongPage(String id,
+      {int page = 1, int pageSize = 30}) async {
+    final api = await _api();
+    // 官方接口 pagesize 上限实测 50：大页拆多次小页聚合。
+    const maxPageSize = 50;
+    if (pageSize <= maxPageSize) {
+      final songs =
+          await api.albumSongs(id, page: page, pageSize: pageSize);
+      return SongPage(
+        songs: _applyAudioIds(songs, await backfillAlbumAudioIds(songs)),
+        rawItemCount: songs.length,
+      );
+    }
+    final all = <Song>[];
+    var currentPage = page;
+    while (all.length < pageSize) {
+      final batch = await api.albumSongs(
+        id,
+        page: currentPage,
+        pageSize: maxPageSize,
+      );
+      if (batch.isEmpty) break;
+      all.addAll(batch);
+      if (batch.length < maxPageSize) break;
+      currentPage++;
+    }
+    final applied =
+        _applyAudioIds(all, await backfillAlbumAudioIds(all));
+    return SongPage(
+      songs: applied.length > pageSize ? applied.sublist(0, pageSize) : applied,
+      rawItemCount: all.length,
+    );
+  }
+
+  List<Song> _applyAudioIds(List<Song> songs, Map<String, String> ids) {
+    if (ids.isEmpty) return songs;
+    return [
+      for (final song in songs)
+        ids[song.hash] == null ? song : song.copyWith(albumAudioId: ids[song.hash]!),
+    ];
+  }
+
+  /// privilege/lite 原始条目（补齐专辑/时长/封面的元信息）。
+  Future<Map<String, dynamic>> privilegeLiteRaw(String hash,
+      {String? albumId}) async {
+    final api = await _api();
+    final json =
+        await api.privilegeLite(hash, albumId: albumId ?? '0');
+    final data = json['data'];
+    final items = data is List ? data : const [];
+    for (final item in items.whereType<Map>()) {
+      return Map<String, dynamic>.from(item);
+    }
+    return const {};
+  }
+
+  /// 专辑详情原始条目。
+  Future<Map<String, dynamic>> albumDetailRaw(String id) async {
+    final api = await _api();
+    final json = await api.albumInfo(id);
+    final data = json['data'];
+    if (data is List && data.isNotEmpty && data.first is Map) {
+      return Map<String, dynamic>.from(data.first as Map);
+    }
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return const {};
+  }
+
+  /// 专辑详情。
+  Future<AlbumDetail> albumDetail(String id) async {
+    final api = await _api();
+    final json = await api.albumInfo(id);
+    final data = json['data'];
+    final item = data is List && data.isNotEmpty && data.first is Map
+        ? Map<String, dynamic>.from(data.first as Map)
+        : (data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{});
+    if (item.isEmpty) {
+      throw StateError('专辑详情为空（status=${json['status']}）');
+    }
+    return AlbumDetail.fromJson(item);
+  }
+
+  /// 相似歌单（pubsongs kmr_get_similar_lists）。
+  Future<List<PlaylistSummary>> similarPlaylists(String id) async {
+    final api = await _api();
+    final json = await api.similarLists(id);
+    final data = json['data'];
+    // data.groups[0].collection_list 或 data 直接含 collection_list
+    final groups = data is Map ? data['groups'] : null;
+    Map<dynamic, dynamic>? group;
+    if (groups is List && groups.isNotEmpty && groups.first is Map) {
+      group = groups.first as Map;
+    } else if (data is Map && data['collection_list'] is List) {
+      group = data;
+    }
+    if (group == null) return const [];
+    final list = group['collection_list'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(PlaylistSummary.fromSimilar)
+        .where((playlist) => playlist.id.isNotEmpty)
+        .toList();
+  }
+
+  /// 搜索专辑（complexsearch 的 album 分组）。
+  Future<List<ArtistAlbum>> searchAlbums(
+    String keywords, {
+    int page = 1,
+    int pageSize = 30,
+  }) async {    final api = await _api();
+    final json = await api.searchComplex(keywords, page: page, pageSize: pageSize);
+    final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final groups = data['lists'];
+    if (groups is! List) return const [];
+    final albums = <ArtistAlbum>[];
+    for (final group in groups.whereType<Map>()) {
+      if ('${group['type']}' != 'album') continue;
+      final inner = group['lists'];
+      if (inner is! List) continue;
+      for (final item in inner.whereType<Map<String, dynamic>>()) {
+        // complex 的歌手字段是 singers[]，对齐 ArtistAlbum.fromJson。
+        final singers = item['singers'];
+        if (singers is List && singers.isNotEmpty && item['singername'] == null) {
+          final first = singers.first;
+          if (first is Map) item['singername'] = first['name'];
+        }
+        final album = ArtistAlbum.fromJson(item);
+        if (album.id.isNotEmpty) albums.add(album);
+      }
+    }
+    return albums;
+  }
+
+  /// 榜单列表。
+  Future<List<RankBoard>> rankBoards() async {
+    final api = await _api();
+    return api.rankList();
+  }
+
+  /// 榜单歌曲。
+  Future<RankSongPage> rankSongs(
+    String rankId, {
+    int page = 1,
+    int pageSize = 100,
+  }) async {
+    final api = await _api();
+    final songs =
+        await api.rankSongs(rankId, page: page, pageSize: pageSize);
+    return RankSongPage(
+      songs: songs,
+      total: songs.length,
+      rawItemCount: songs.length,
+    );
+  }
 
   /// 歌手详情。
   Future<ArtistDetail> artistDetail(String id) async {

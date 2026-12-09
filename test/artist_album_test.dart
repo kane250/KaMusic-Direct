@@ -4,8 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kamusic/core/api_client.dart';
+import 'package:kamusic/core/kg/kg_device.dart';
+import 'package:kamusic/core/kg/kg_direct_client.dart';
+import 'package:kamusic/core/kg/kg_session.dart';
 import 'package:kamusic/models/music_models.dart';
 import 'package:kamusic/services/music_api.dart';
+
+/// 直连门面 mock：注入假设备/会话与 http mock，测试不打真实网络。
+void installDirectMock(http.Client client) {
+  KgDirectClient.instance.debugInstall(
+    client: client,
+    device: const KgDevice(mid: 'mid1', uuid: 'uuid1', dfid: '-'),
+    session: const KgSession(),
+  );
+}
 
 http.Response jsonResponse(Object body) {
   return http.Response(
@@ -233,13 +245,14 @@ void main() {
   });
 
   group('MusicApi.albumDetail', () {
-    test('解析已解包的数组响应', () async {
-      final api = MusicApi(
-        ApiClient(
-          client: MockClient((request) async {
-            expect(request.url.path, endsWith('/album/detail'));
-            expect(request.url.queryParameters['id'], '179652761');
-            return jsonResponse([
+    test('解析直连 kmr 响应', () async {
+      installDirectMock(
+        MockClient((request) async {
+          // 酷狗仅直连：/kmr/v2/albums（openapi）。
+          expect(request.url.path, '/kmr/v2/albums');
+          return jsonResponse({
+            'status': 1,
+            'data': [
               {
                 'album_id': 179652761,
                 'album_name': '太阳之子',
@@ -247,9 +260,12 @@ void main() {
                     'http://imge.kugou.com/stdmusic/{size}/20260319/a.jpg',
                 'intro': '介绍',
               },
-            ]);
-          }),
-        ),
+            ],
+          });
+        }),
+      );
+      final api = MusicApi(
+        ApiClient(client: MockClient((_) async => jsonResponse({}))),
       );
 
       final detail = await api.albumDetail('179652761');
@@ -262,15 +278,20 @@ void main() {
       );
     });
 
-    test('空数组时返回占位数据而不抛异常', () async {
+    test('空数据时向上抛错（直连语义：不再回退占位）', () async {
+      installDirectMock(
+        MockClient(
+          (request) async => jsonResponse({'status': 1, 'data': []}),
+        ),
+      );
       final api = MusicApi(
-        ApiClient(client: MockClient((request) async => jsonResponse([]))),
+        ApiClient(client: MockClient((_) async => jsonResponse({}))),
       );
 
-      final detail = await api.albumDetail('1');
-
-      expect(detail.name, '未知专辑');
-      expect(detail.coverUrl, isNull);
+      await expectLater(
+        api.albumDetail('1'),
+        throwsA(isA<StateError>()),
+      );
     });
   });
 }
