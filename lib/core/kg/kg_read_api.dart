@@ -53,6 +53,25 @@ class KgEndpoints {
       router: 'cloudlist.service.kugou.com');
   static const deleteList = KgEndpoint(KgConfig.hostGateway, '/v2/delete_list',
       router: 'cloudlist.service.kugou.com');
+  static const specialRecommend = KgEndpoint(
+      KgConfig.hostGateway, '/v2/special_recommend',
+      router: 'specialrec.service.kugou.com');
+  static const newSongPublish = KgEndpoint(
+      KgConfig.hostGateway, '/musicadservice/container/v1/newsong_publish');
+  static const singleCardRecommend = KgEndpoint(
+      KgConfig.hostGateway, '/singlecardrec.service/v1/single_card_recommend');
+  static const mobileNewAlbum = KgEndpoint(
+      KgConfig.hostGateway, '/musicadservice/v1/mobile_newalbum_sp');
+  static const albumShopClassify = KgEndpoint(
+      KgConfig.hostGateway, '/zhuanjidata/v3/album_shop_v2/get_classify_data');
+  static const fmRcmdList =
+      KgEndpoint(KgConfig.hostGateway, '/v1/rcmd_list', router: 'fm.service.kugou.com');
+  static const fmClassSong = KgEndpoint(
+      KgConfig.hostGateway, '/v1/class_fm_song', router: 'fm.service.kugou.com');
+  static const fmSongListOffset = KgEndpoint(
+      KgConfig.hostGateway, '/v1/app_song_list_offset', router: 'fm.service.kugou.com');
+  static const fmInfo =
+      KgEndpoint(KgConfig.hostGateway, '/v1/fm_info', router: 'fm.service.kugou.com');
   static const listAllFile = KgEndpoint(KgConfig.hostGateway, '/v4/get_list_all_file');
   static const userPlaylists = KgEndpoint(KgConfig.hostGateway, '/v7/get_all_list');
   static const claimDailyVip = KgEndpoint(
@@ -274,6 +293,183 @@ class KgReadApi {
 
   Future<Map<String, dynamic>> vipDetailRaw(String busiType) =>
       _get(KgEndpoints.vipDetail, {'busi_type': busiType});
+
+  /// 推荐歌单（specialrec，与 `PlaylistSummary.fromRecommend` 字段对齐）。
+  Future<Map<String, dynamic>> specialRecommend(
+      {int categoryId = 0, int page = 1, int pageSize = 30}) {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    return _post(KgEndpoints.specialRecommend, {
+      'appid': '${identity.appid}',
+      'mid': identity.mid,
+      'clientver': '${identity.clientver}',
+      'platform': 'android',
+      'clienttime': now,
+      'userid': identity.userid,
+      'module_id': 1,
+      'page': page,
+      'pagesize': pageSize,
+      'key': loginKey,
+      'special_recommend': {
+        'withtag': 1,
+        'withsong': 0,
+        'sort': 1,
+        'ugc': 1,
+        'is_selected': 0,
+        'withrecommend': 1,
+        'area_code': 1,
+        'categoryid': categoryId,
+      },
+      'req_multi': 1,
+      'retrun_min': 5,
+      'return_special_falg': 1,
+    });
+  }
+
+  /// 新歌速递（`data` 直接是曲目 List，映射 `Song.fromTopSong`）。
+  Future<Map<String, dynamic>> newSongs(
+      {int rankId = 21608, int page = 1, int pageSize = 30}) {
+    return _post(KgEndpoints.newSongPublish, {
+      'rank_id': rankId,
+      'userid': identity.userid,
+      'page': page,
+      'pagesize': pageSize,
+      'tags': [],
+    });
+  }
+
+  /// 单卡推荐（首页「猜你喜欢/小众宝藏」等卡片，`data.song_list` 为 kmr 结构）。
+  Future<Map<String, dynamic>> singleCardRecommend(int cardId) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    const fakem = '60f7ebf1f812edbac3c63a7310001701760f';
+    return _post(
+      KgEndpoints.singleCardRecommend,
+      {
+        'appid': '${identity.appid}',
+        'clientver': '${identity.clientver}',
+        'platform': 'android',
+        'clienttime': now,
+        'userid': identity.userid,
+        'key': loginKey,
+        'fakem': fakem,
+        'area_code': 1,
+        'mid': identity.mid,
+        'uuid': '-',
+        'client_playlist': [],
+        'u_info': 'a0c35cd40af564444b5584c2754dedec',
+      },
+      query: {
+        'card_id': '$cardId',
+        'fakem': fakem,
+        'area_code': '1',
+        'platform': 'ios',
+      },
+    );
+  }
+
+  /// 新碟上架（`data.chn` 为专辑 List，映射 `TopAlbumItem`）。
+  Future<Map<String, dynamic>> mobileNewAlbum(
+      {int page = 1, int pageSize = 30}) {
+    return _post(KgEndpoints.mobileNewAlbum, {
+      'apiver': 20,
+      'token': identity.token,
+      'page': page,
+      'pagesize': pageSize,
+      'withpriv': 1,
+    });
+  }
+
+  /// 专辑商店（无分页参数，单轮约 10 个专辑）。
+  Future<Map<String, dynamic>> albumShopClassify() =>
+      _get(KgEndpoints.albumShopClassify, const {});
+
+  /// 电台推荐列表（`data` 是 List，映射 `FmStation`）。
+  Future<Map<String, dynamic>> fmRcmdList() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    return _post(KgEndpoints.fmRcmdList, {
+      'rcmdsongcount': 1,
+      'level': 0,
+      'area_code': 1,
+      'get_tracker': 1,
+      'uid': 0,
+      'appid': '${identity.appid}',
+      'clienttime': now,
+      'clientver': '${identity.clientver}',
+      'key': loginKey,
+      'mid': identity.mid,
+    });
+  }
+
+  /// 电台分类（`data.class_list` 映射 `FmClassGroup`）。
+  Future<Map<String, dynamic>> fmClassSong() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    return _post(KgEndpoints.fmClassSong, {
+      'kguid': identity.userid,
+      'platform': 'android',
+      'uid': identity.userid,
+      'get_tracker': 1,
+      'appid': '${identity.appid}',
+      'clienttime': now,
+      'clientver': '${identity.clientver}',
+      'key': loginKey,
+      'mid': identity.mid,
+    });
+  }
+
+  /// 电台歌曲（`data` 是分页结构列表）。
+  Future<Map<String, dynamic>> fmSongListOffset(
+    List<({String fmid, int fmtype, int offset, int size, String singername})> fms,
+  ) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    return _post(KgEndpoints.fmSongListOffset, {
+      'area_code': 1,
+      'data': [
+        for (final fm in fms)
+          {
+            'fmid': fm.fmid,
+            'fmtype': fm.fmtype,
+            'offset': fm.offset,
+            'size': fm.size,
+            'singername': fm.singername,
+          },
+      ],
+      'get_tracker': 1,
+      'uid': identity.userid,
+      'appid': '${identity.appid}',
+      'clienttime': now,
+      'clientver': '${identity.clientver}',
+      'key': loginKey,
+      'mid': identity.mid,
+    });
+  }
+
+  /// 电台图片（`data` 是 List，字段为 fmId/imgUrl100，需转换后映射 FmImage）。
+  Future<Map<String, dynamic>> fmInfo(List<String> fmids, {int fmtype = 2}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    return _post(KgEndpoints.fmInfo, {
+      'data': [
+        for (final fmid in fmids)
+          {'fields': 'imgUrl100,imgUrl50', 'fmid': fmid, 'fmtype': fmtype},
+      ],
+      'dfid': identity.dfid,
+      'appid': '${identity.appid}',
+      'clienttime': now,
+      'clientver': '${identity.clientver}',
+      'key': loginKey,
+      'mid': identity.mid,
+    });
+  }
 
   /// 用户资料（需登录）。
   Future<Map<String, dynamic>> userInfo() {

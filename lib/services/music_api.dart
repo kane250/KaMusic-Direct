@@ -219,6 +219,17 @@ class MusicApi {
     int categoryId = 0,
     int page = 1,
   }) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final list = await KgDirectClient.instance
+            .recommendedPlaylists(categoryId: categoryId, page: page);
+        debugPrint('[KaMusic][kg] direct playlists-recommend n=${list.length}');
+        return list;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct playlists-recommend failed: $error');
+        throw ApiException('直连获取推荐歌单失败：$error');
+      }
+    }
     final json = asMap(
       await _client.get('/top/playlist', {
         'category_id': categoryId,
@@ -304,6 +315,16 @@ class MusicApi {
 
   /// 新歌速递。
   Future<List<Song>> topSongs({int type = 21608, int page = 1}) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final list = await KgDirectClient.instance.topSongs(rankId: type, page: page);
+        debugPrint('[KaMusic][kg] direct new songs n=${list.length}');
+        return list;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct new songs failed: $error');
+        throw ApiException('直连获取新歌速递失败：$error');
+      }
+    }
     final raw = await _client.get('/top/song', {'type': type, 'page': page});
     final json = asMap(raw);
     final items = raw is List
@@ -367,6 +388,16 @@ class MusicApi {
 
   /// 新碟上架。
   Future<List<TopAlbumItem>> topAlbums({int page = 1, int pageSize = 30}) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final albums = await KgDirectClient.instance.topAlbums(page: page);
+        debugPrint('[KaMusic][kg] direct new albums n=${albums.length}');
+        return albums;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct new albums failed: $error');
+        throw ApiException('直连获取新碟上架失败：$error');
+      }
+    }
     final raw = await _client.get('/top/album', {'page': page, 'pagesize': pageSize});
     final json = asMap(raw);
     // ApiClient 可能已经把 data 解包了，此时 raw 本身就是含 chn 的对象
@@ -383,6 +414,16 @@ class MusicApi {
   ///
   /// 每组推荐独立降级，单个请求失败不会阻断其他推荐或首页加载。
   Future<List<RecommendedSongCard>> recommendedSongCards() async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final cards = await KgDirectClient.instance.recommendedSongCards();
+        debugPrint('[KaMusic][kg] direct cards n=${cards.length}');
+        return cards;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct cards failed: $error');
+        throw ApiException('直连获取推荐卡失败：$error');
+      }
+    }
     const definitions = <(int, String)>[
       (1, '私人专属好歌'),
       (2, '经典怀旧金曲'),
@@ -416,6 +457,16 @@ class MusicApi {
   }
 
   Future<List<AlbumShopItem>> albumShop({int page = 1, int pageSize = 30}) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final list = await KgDirectClient.instance.albumShop();
+        debugPrint('[KaMusic][kg] direct album shop n=${list.length}');
+        return list;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct album shop failed: $error');
+        throw ApiException('直连获取专辑商店失败：$error');
+      }
+    }
     final json = asMap(
       await _client.get('/album/shop', {'page': page, 'pagesize': pageSize}),
     );
@@ -427,6 +478,16 @@ class MusicApi {
   }
 
   Future<List<FmStation>> fmRecommendedStations() async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final stations = await KgDirectClient.instance.fmRecommendedStations();
+        debugPrint('[KaMusic][kg] direct fm recommend n=${stations.length}');
+        return stations;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct fm recommend failed: $error');
+        throw ApiException('直连获取电台推荐失败：$error');
+      }
+    }
     final raw = await _client.get('/fm/recommend');
     final items = raw is List ? raw : asList(asMap(raw)['data']);
     return items
@@ -437,6 +498,16 @@ class MusicApi {
   }
 
   Future<List<FmClassGroup>> fmClassGroups() async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final groups = await KgDirectClient.instance.fmClassGroups();
+        debugPrint('[KaMusic][kg] direct fm class n=${groups.length}');
+        return groups;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct fm class failed: $error');
+        throw ApiException('直连获取电台分类失败：$error');
+      }
+    }
     final raw = await _client.get('/fm/class');
     final json = asMap(raw);
     return asList(json['class_list'] ?? json['data'])
@@ -451,6 +522,17 @@ class MusicApi {
     int offset = -1,
     int size = 20,
   }) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final songs = await KgDirectClient.instance
+            .fmSongs(station, offset: offset, size: size);
+        debugPrint('[KaMusic][kg] direct fm songs n=${songs.length} id=${station.id}');
+        return songs;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct fm songs failed: $error');
+        throw ApiException('直连获取电台歌曲失败：$error');
+      }
+    }
     final raw = await _client.get('/fm/songs', {
       'fmid': station.id,
       'type': station.type,
@@ -469,6 +551,16 @@ class MusicApi {
   }
 
   Future<Map<String, FmImage>> fmImages(List<String> fmids) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final images = await KgDirectClient.instance.fmImages(fmids);
+        debugPrint('[KaMusic][kg] direct fm images n=${images.length}');
+        return images;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct fm images failed: $error');
+        throw ApiException('直连获取电台图片失败：$error');
+      }
+    }
     final ids = fmids.where((id) => id.isNotEmpty).toSet().join(',');
     if (ids.isEmpty) {
       return const {};

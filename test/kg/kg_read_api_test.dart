@@ -219,6 +219,72 @@ void main() {
   });
 
 
+
+  test('FmImage 直连字段转换（fmId/imgUrl100 → fmid/imgurl）', () {
+    final image = FmImage.fromKugouFmInfo({
+      'fmId': 430,
+      'fmId2': null,
+      'imgUrl100': 'http://imge.kugou.com/fmlogo/{size}/20220125132037763299.jpg',
+      'imgUrl50': 'x.jpg',
+      'fmtype': 2,
+    });
+    expect(image.fmid, '430');
+    expect(image.fmtype, 2);
+    expect(image.imageUrl, contains('/480/'));
+  });
+
+  test('新歌速递映射：fromTopSong 对齐直连 newsong_publish 字段', () {
+    final song = Song.fromTopSong({
+      'songname': '云上重山',
+      'hash': '62F55DE27D3B3CD44AE4DB42E601FBB6',
+      'hash_320': '70013751128E7652D094F4F15CDCA325',
+      'audio_id': 1109315185,
+      'album_audio_id': 997295982,
+      'author_name': '张靓颖',
+      'album_id': 218321380,
+      'album_name': '云上重山',
+      'timelength': 225000,
+      'filename': '张靓颖 - 云上重山',
+      'album_sizable_cover': 'http://imge.kugou.com/stdmusic/{size}/a.jpg',
+    });
+    expect(song.title, '云上重山');
+    expect(song.artist, '张靓颖');
+    expect(song.hash, '62F55DE27D3B3CD44AE4DB42E601FBB6');
+    expect(song.albumAudioId, '997295982');
+    expect(song.duration, const Duration(milliseconds: 225000));
+    expect(song.coverUrl, contains('/480/'));
+  });
+
+  test('新碟映射：TopAlbumItem 对齐 mobile_newalbum_sp 字段', () {
+    final album = TopAlbumItem.fromJson({
+      'albumid': '37405859',
+      'albumname': '刚好遇见你',
+      'singerid': '9999',
+      'singername': '李玉刚',
+      'publishtime': '2026-01-01',
+      'imgurl': 'http://imge.kugou.com/stdmusic/{size}/b.jpg',
+    });
+    expect(album.id, '37405859');
+    expect(album.name, '刚好遇见你');
+    expect(album.singerName, '李玉刚');
+    expect(album.publishTime, '2026-01-01');
+  });
+
+  test('专辑商店映射与价格展示', () {
+    final item = AlbumShopItem.fromJson({
+      'album_name': 'WINDMILL',
+      'singer_name': '某人',
+      'media_id': 217090226,
+      'topic_id': 88,
+      'pic': 'http://imge.kugou.com/x.jpg',
+      'price': 2600,
+      'buy_num': 3,
+    });
+    expect(item.mediaId, 217090226);
+    expect(item.priceText, '¥26');
+    expect(item.singerName, '某人');
+  });
+
   test('VIP 直连映射：su_vip_end_time 与 busi_type 推断', () {
     final info = UserVipInfo.fromKugouUnion({
       'userid': 2155311076,

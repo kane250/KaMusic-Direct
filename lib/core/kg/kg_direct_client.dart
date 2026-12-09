@@ -261,7 +261,9 @@ class KgDirectClient {
     final songs = <Song>[];
     final seen = <String>{};
     for (final item in list.whereType<Map<String, dynamic>>()) {
-      final song = Song.fromDaily(item);
+      // FM 条目没有 sizable_cover，封面在 trans_param.union_cover，
+      // 必须用 fromPersonalFm 而不是 fromDaily。
+      final song = Song.fromPersonalFm(item);
       final identity = song.hash.isNotEmpty ? song.hash.toLowerCase() : song.id;
       if (identity.isEmpty || !seen.add(identity)) continue;
       songs.add(song);
@@ -313,6 +315,156 @@ class KgDirectClient {
       throw StateError('云盘未返回播放地址');
     }
     return PlayUrl(url: url, hash: '${data?['hash'] ?? song.hash}');
+  }
+
+  // ---------------- 发现流（specialrec / musicadservice） ----------------
+
+  /// 推荐歌单广场。
+  Future<List<PlaylistSummary>> recommendedPlaylists(
+      {int categoryId = 0, int page = 1}) async {
+    final api = await _api();
+    final json = await api.specialRecommend(
+        categoryId: categoryId, page: page, pageSize: 30);
+    final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final list = data['special_list'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(PlaylistSummary.fromRecommend)
+        .where((item) => item.id.isNotEmpty)
+        .toList();
+  }
+
+  /// 新歌速递。
+  Future<List<Song>> topSongs({int rankId = 21608, int page = 1}) async {
+    final api = await _api();
+    final json = await api.newSongs(rankId: rankId, page: page, pageSize: 30);
+    final list = json['data'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(Song.fromTopSong)
+        .where((song) => song.hash.isNotEmpty)
+        .toList();
+  }
+
+  /// 首页推荐卡（猜你喜欢/小众宝藏/潮流尝鲜/专属推荐）。
+  Future<List<RecommendedSongCard>> recommendedSongCards() async {
+    const definitions = [
+      (3, '猜你喜欢'),
+      (4, '小众宝藏佳作'),
+      (5, '潮流尝鲜'),
+      (6, 'VIP 专属推荐'),
+    ];
+    final api = await _api();
+    final cards = await Future.wait(definitions.map((def) async {
+      try {
+        final json = await api.singleCardRecommend(def.$1);
+        final data = (json['data'] as Map?)?.cast<String, dynamic>();
+        if (data == null) return null;
+        final card = RecommendedSongCard.fromJson(
+            cardId: def.$1, title: def.$2, json: data);
+        return card.songs.isEmpty ? null : card;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct card ${def.$1} failed: $error');
+        return null;
+      }
+    }));
+    return cards.whereType<RecommendedSongCard>().toList();
+  }
+
+  /// 新碟上架。
+  Future<List<TopAlbumItem>> topAlbums({int page = 1}) async {
+    final api = await _api();
+    final json = await api.mobileNewAlbum(page: page, pageSize: 30);
+    final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final chn = data['chn'];
+    if (chn is! List) return const [];
+    return chn
+        .whereType<Map<String, dynamic>>()
+        .map(TopAlbumItem.fromJson)
+        .where((album) => album.id.isNotEmpty)
+        .toList();
+  }
+
+  /// 专辑商店（官方接口无分页，单轮约 10 项）。
+  Future<List<AlbumShopItem>> albumShop() async {
+    final api = await _api();
+    final json = await api.albumShopClassify();
+    final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final list = data['album_list'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(AlbumShopItem.fromJson)
+        .where((item) => item.mediaId > 0)
+        .toList();
+  }
+
+  // ---------------- 电台（fm.service） ----------------
+
+  /// 电台推荐。
+  Future<List<FmStation>> fmRecommendedStations() async {
+    final api = await _api();
+    final json = await api.fmRcmdList();
+    final list = json['data'];
+    if (list is! List) return const [];
+    return list
+        .map((item) => item is Map ? FmStation.fromJson(Map<String, dynamic>.from(item)) : null)
+        .whereType<FmStation>()
+        .where((station) => station.id.isNotEmpty)
+        .toList();
+  }
+
+  /// 电台分类。
+  Future<List<FmClassGroup>> fmClassGroups() async {
+    final api = await _api();
+    final json = await api.fmClassSong();
+    final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final list = data['class_list'];
+    if (list is! List) return const [];
+    return list
+        .map((item) => item is Map ? FmClassGroup.fromJson(Map<String, dynamic>.from(item)) : null)
+        .whereType<FmClassGroup>()
+        .where((group) => group.stations.isNotEmpty)
+        .toList();
+  }
+
+  /// 电台歌曲。
+  Future<List<Song>> fmSongs(FmStation station,
+      {int offset = -1, int size = 200}) async {
+    final api = await _api();
+    final json = await api.fmSongListOffset([
+      (
+        fmid: station.id,
+        fmtype: station.type,
+        offset: offset,
+        size: size,
+        singername: '',
+      ),
+    ]);
+    final list = json['data'];
+    if (list is! List) return const [];
+    final pages = list
+        .map((item) => item is Map ? FmSongPage.fromJson(Map<String, dynamic>.from(item)) : null)
+        .whereType<FmSongPage>()
+        .toList();
+    return pages.expand((page) => page.songs).toList();
+  }
+
+  /// 电台图片。
+  Future<Map<String, FmImage>> fmImages(List<String> fmids) async {
+    final ids = fmids.where((id) => id.isNotEmpty).toSet().toList();
+    if (ids.isEmpty) return const {};
+    final api = await _api();
+    final json = await api.fmInfo(ids);
+    final list = json['data'];
+    if (list is! List) return const {};
+    return {
+      for (final item in list.whereType<Map<String, dynamic>>())
+        for (final image in [FmImage.fromKugouFmInfo(item)])
+          if (image.fmid.isNotEmpty) image.fmid: image,
+    };
   }
 
   Future<PlayUrl> songUrl(Song song, {AudioQuality quality = AudioQuality.standard}) async {

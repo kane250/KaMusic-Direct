@@ -1211,6 +1211,16 @@ class FmImage {
       bannerUrl: normalizeImageUrl(asString(json['banner'])),
     );
   }
+
+  /// 酷狗直连 `/v1/fm_info` 的 data 项：字段叫 `fmId`/`imgUrl100`。
+  factory FmImage.fromKugouFmInfo(Map<String, dynamic> json) {
+    return FmImage.fromJson({
+      'fmid': json['fmId'] ?? json['fmid'],
+      'fmtype': json['fmtype'],
+      'imgurl': json['imgUrl100'] ?? json['imgurl'],
+      'banner': json['banner'],
+    });
+  }
 }
 
 class _SongDisplayName {
