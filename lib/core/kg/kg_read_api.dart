@@ -42,6 +42,17 @@ class KgEndpoints {
   static const cloudList = KgEndpoint('https://mcloudservice.kugou.com', '/v1/get_list');
   static const cloudSongUrl =
       KgEndpoint(KgConfig.hostGateway, '/bsstrackercdngz/v2/query_musicclound_url');
+  static const addSongs = KgEndpoint(
+      KgConfig.hostGateway, '/v6/add_song',
+      router: 'cloudlist.service.kugou.com');
+  static const deleteSongs = KgEndpoint(
+      KgConfig.hostGateway, '/v4/delete_songs',
+      router: 'cloudlist.service.kugou.com');
+  static const addList = KgEndpoint(
+      KgConfig.hostGateway, '/v5/add_list',
+      router: 'cloudlist.service.kugou.com');
+  static const deleteList = KgEndpoint('https://mcloudservice.kugou.com', '/v2/delete_list',
+      router: 'cloudlist.service.kugou.com');
   static const listAllFile = KgEndpoint(KgConfig.hostGateway, '/v4/get_list_all_file');
   static const userPlaylists = KgEndpoint(KgConfig.hostGateway, '/v7/get_all_list');
   static const claimDailyVip = KgEndpoint(
@@ -255,7 +266,7 @@ class KgReadApi {
     final data = json['data'];
     final list = data is Map ? data['songs'] ?? data['info'] ?? data['list'] : data;
     if (list is! List) return const [];
-    return parseKmrSongs(list);
+    return parseListFileSongs(list);
   }
 
   /// 概念版 VIP 信息（get_union_vip?busi_type=concept）。
@@ -412,9 +423,140 @@ class KgReadApi {
     });
   }
 
+  /// 向歌单追加歌曲（需登录）。
+  Future<Map<String, dynamic>> addSongsToPlaylist(
+      String listId, List<Song> songs) {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return _post(
+      KgEndpoints.addSongs,
+      {
+        'userid': identity.userid,
+        'token': identity.token,
+        'listid': listId,
+        'list_ver': 0,
+        'type': 0,
+        'slow_upload': 1,
+        'scene': 'false;null',
+        'data': [
+          for (final song in songs)
+            {
+              'number': 1,
+              'name': song.title,
+              'hash': song.hash,
+              'size': 0,
+              'sort': 0,
+              'timelen': 0,
+              'bitrate': 0,
+              'album_id': int.tryParse(song.albumId ?? '') ?? 0,
+              'mixsongid': int.tryParse(song.albumAudioId ?? '') ?? 0,
+            },
+        ],
+      },
+      query: {
+        'last_time': '$now',
+        'last_area': 'gztx',
+        'userid': identity.userid,
+        'token': identity.token,
+      },
+    );
+  }
+
+  /// 从歌单删除歌曲（需登录）。[fileIds] 是歌单内 fileid，不是 hash。
+  Future<Map<String, dynamic>> removeSongsFromPlaylist(
+      String listId, List<int> fileIds) {
+    return _post(KgEndpoints.deleteSongs, {
+      'listid': listId,
+      'userid': identity.userid,
+      'data': [
+        for (final id in fileIds) {'fileid': id},
+      ],
+      'type': 0,
+      'token': identity.token,
+      'list_ver': 0,
+    });
+  }
+
+  /// 新建歌单（需登录）。
+  Future<Map<String, dynamic>> createPlaylist(String name,
+      {bool private = false}) {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return _post(
+      KgEndpoints.addList,
+      {
+        'userid': identity.userid,
+        'token': identity.token,
+        'total_ver': 0,
+        'name': name,
+        'type': 0,
+        'source': 1,
+        'is_pri': private ? 1 : 0,
+        'list_create_userid': identity.userid,
+        'list_create_listid': 0,
+        'list_create_gid': '',
+        'from_shupinmv': 0,
+      },
+      query: {
+        'last_time': '$now',
+        'last_area': 'gztx',
+        'userid': identity.userid,
+        'token': identity.token,
+      },
+    );
+  }
+
+  /// 删除/取消收藏歌单（需登录）。请求体是歌单 AES 包装的二进制。
+  Future<Map<String, dynamic>> deletePlaylist(String listId) async {
+    final (cipherB64, aesKey) = KgCrypto.playlistAesEncrypt(
+        jsonEncode({'listid': int.tryParse(listId) ?? listId, 'total_ver': 0, 'type': 1}));
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    final p = KgCrypto.rsaPkcs1Hex(
+      n: BigInt.parse(KgLoginKeys.rsaN, radix: 16),
+      e: KgLoginKeys.rsaE,
+      data: jsonEncode({'aes': aesKey, 'uid': identity.userid, 'token': identity.token}),
+    ).toUpperCase();
+    final uri =
+        Uri.parse('${KgEndpoints.deleteList.host}${KgEndpoints.deleteList.path}')
+            .replace(queryParameters: {
+      'clienttime': '$now',
+      'key': loginKey,
+      'last_area': 'gztx',
+      'clientver': '${identity.clientver}',
+      'appid': '${identity.appid}',
+      'last_time': '$now',
+      'p': p,
+    });
+    final res = await _client.post(
+      uri,
+      headers: {
+        'User-Agent': KgConfig.uaLite,
+        'Content-Type': 'text/plain',
+        'x-router': KgEndpoints.deleteList.router,
+        ...KgConfig.riskHeaders,
+      },
+      body: cipherB64,
+    ).timeout(KgConfig.requestTimeout);
+    if (res.statusCode != 200) {
+      throw StateError('HTTP ${res.statusCode} ${KgEndpoints.deleteList.path}');
+    }
+    String plain;
+    try {
+      plain = KgCrypto.playlistAesDecrypt(res.bodyBytes, aesKey);
+    } catch (_) {
+      final json = jsonDecode(utf8.decode(res.bodyBytes));
+      final encrypted = json is Map ? json['data'] : null;
+      if (encrypted is! String || encrypted.isEmpty) rethrow;
+      plain = KgCrypto.playlistAesDecrypt(base64Decode(encrypted), aesKey);
+    }
+    final json = jsonDecode(plain);
+    if (json is! Map<String, dynamic>) throw StateError('删除歌单响应异常');
+    return json;
+  }
+
   /// 用户歌单曲目（/v4/get_list_all_file，需登录）。
   Future<List<Song>> listAllFile(String listId, {int page = 1, int pageSize = 50}) async =>
-      parseKmrSongs(await listAllFileRawList(listId, page: page, pageSize: pageSize));
+      parseListFileSongs(await listAllFileRawList(listId, page: page, pageSize: pageSize));
 
   Future<List<dynamic>> listAllFileRawList(String listId, {int page = 1, int pageSize = 50}) async {
     final json = await listAllFileRaw(listId, page: page, pageSize: pageSize);
@@ -694,6 +836,23 @@ class KgReadApi {
 
   static String? _fixImg(String url) =>
       url.isEmpty ? null : url.replaceAll('{size}', '400');
+
+  /// 歌单文件列表（`/v4/get_list_all_file`、`/pubsongs`）的歌曲映射。
+  ///
+  /// 与 kmr 结构不同，这里的条目是扁平字段：`fileid` 是歌单内文件序号
+  /// （删除曲目必须用它，不能用 hash），`name` 常带 `.mp3` 后缀。
+  static List<Song> parseListFileSongs(List<dynamic> list) {
+    final songs = <Song>[];
+    for (final item in list.whereType<Map>()) {
+      final json = Map<String, dynamic>.from(item);
+      final rawName = asString(json['name'] ?? json['filename']) ?? '';
+      json['name'] = _cleanTitle(rawName);
+      final song = Song.fromPlaylist(json);
+      if (song.hash.isEmpty) continue;
+      songs.add(song);
+    }
+    return songs;
+  }
 
   /// kmr 结构化歌曲（audio_info/album_info 嵌套），榜单与专辑接口使用。
   static List<Song> parseKmrSongs(List<dynamic> list) {

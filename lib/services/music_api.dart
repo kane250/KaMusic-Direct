@@ -1213,6 +1213,11 @@ class MusicApi {
   }
 
   Future<void> createPlaylist(String name, {bool private = false}) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      await KgDirectClient.instance.createPlaylist(name, private: private);
+      debugPrint('[KaMusic][kg] direct create playlist ok name=$name');
+      return;
+    }
     final result = await _client.post(
       '/playlist/create',
       query: {'name': name, 'type': private ? 1 : 0},
@@ -1231,6 +1236,11 @@ class MusicApi {
   }
 
   Future<void> deletePlaylist(String listId) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      await KgDirectClient.instance.deletePlaylist(listId);
+      debugPrint('[KaMusic][kg] direct delete playlist ok id=$listId');
+      return;
+    }
     await _client.post('/playlist/del', query: {'listid': listId});
   }
 
@@ -1240,6 +1250,11 @@ class MusicApi {
 
   Future<void> addSongsToPlaylist(String listId, List<Song> songs) async {
     if (songs.isEmpty) return;
+    if (await KgDirectClient.instance.isEnabled()) {
+      await KgDirectClient.instance.addSongsToPlaylist(listId, songs);
+      debugPrint('[KaMusic][kg] direct add songs n=${songs.length} id=$listId');
+      return;
+    }
     final result = await _client.post(
       '/playlist/tracks/add',
       body: {'listId': listId, 'songs': songs.map(_songAddPayload).toList()},
@@ -1262,14 +1277,21 @@ class MusicApi {
   }
 
   Future<void> removeSongsFromPlaylist(String listId, List<Song> songs) async {
+    // 删除接口只认歌单内 fileid；hash/mixsongid 冒充的 id 一律丢弃。
     final fileIds = songs
         .map((song) => song.id)
-        .where((id) => id.isNotEmpty)
-        .join(',');
+        .map(int.tryParse)
+        .whereType<int>()
+        .toList();
     if (fileIds.isEmpty) return;
+    if (await KgDirectClient.instance.isEnabled()) {
+      await KgDirectClient.instance.removeSongsFromPlaylist(listId, fileIds);
+      debugPrint('[KaMusic][kg] direct remove songs n=${fileIds.length} id=$listId');
+      return;
+    }
     final result = await _client.post(
       '/playlist/tracks/del',
-      query: {'listid': listId, 'fileids': fileIds},
+      query: {'listid': listId, 'fileids': fileIds.join(',')},
     );
     _checkPlaylistMutation(result);
   }

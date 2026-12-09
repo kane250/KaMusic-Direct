@@ -108,6 +108,33 @@ void main() {
   });
 
 
+
+  test('歌单文件映射：id 取 fileid（删除曲目要用），名称去 .mp3', () {
+    final songs = KgReadApi.parseListFileSongs([
+      {
+        'fileid': 1,
+        'hash': 'FCF8C8A4C75DE77C68BFC0BDF1A4ADF1',
+        'mixsongid': 331918792,
+        'audio_id': 116653415,
+        'name': '程响 - 时光洪流.mp3',
+        'album_id': '47973221',
+        'timelen': 251245,
+        'cover': 'http://imge.kugou.com/stdmusic/{size}/a.jpg',
+        'singerinfo': [
+          {'name': '程响', 'id': '1'},
+        ],
+      },
+      {'fileid': 2, 'name': '无 hash 条目'},
+    ]);
+    expect(songs.length, 1);
+    expect(songs.single.id, '1');
+    expect(songs.single.hash, 'FCF8C8A4C75DE77C68BFC0BDF1A4ADF1');
+    expect(songs.single.title, '时光洪流');
+    expect(songs.single.artist, '程响');
+    expect(songs.single.albumAudioId, '331918792');
+    expect(songs.single.duration, const Duration(milliseconds: 251245));
+  });
+
   test('我的歌单映射：收藏歌单改用 list_create_gid 读曲目', () {
     final created = PlaylistSummary.fromKugouList({
       'listid': 2,

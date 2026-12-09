@@ -171,6 +171,43 @@ class KgDirectClient {
     return all;
   }
 
+  /// 歌单写操作：追加歌曲（需登录）。
+  Future<void> addSongsToPlaylist(String listId, List<Song> songs) async {
+    if (songs.isEmpty) return;
+    final api = await _api();
+    final json = await api.addSongsToPlaylist(listId, songs);
+    _ensureOk(json, '添加歌曲');
+  }
+
+  /// 歌单写操作：删除歌曲（需登录）。fileId 必须是歌单内 fileid。
+  Future<void> removeSongsFromPlaylist(String listId, List<int> fileIds) async {
+    if (fileIds.isEmpty) return;
+    final api = await _api();
+    final json = await api.removeSongsFromPlaylist(listId, fileIds);
+    _ensureOk(json, '删除歌曲');
+  }
+
+  /// 新建歌单（需登录）。
+  Future<void> createPlaylist(String name, {bool private = false}) async {
+    final api = await _api();
+    final json = await api.createPlaylist(name, private: private);
+    _ensureOk(json, '新建歌单');
+  }
+
+  /// 删除/取消收藏歌单（需登录）。
+  Future<void> deletePlaylist(String listId) async {
+    final api = await _api();
+    final json = await api.deletePlaylist(listId);
+    _ensureOk(json, '删除歌单');
+  }
+
+  void _ensureOk(Map<String, dynamic> json, String action) {
+    final status = (json['status'] as num?)?.toInt();
+    final code = (json['error_code'] as num?)?.toInt();
+    if (status == 1 && (code == null || code == 0)) return;
+    throw StateError('$action失败（status=$status error_code=$code ${json['error'] ?? json['errmsg'] ?? ''}）');
+  }
+
   /// 歌单信息：优先在「我的歌单」里按 id / global id 反查。
   Future<PlaylistSummary> playlistInfo(String id) async {
     final lists = await userPlaylists(pageSize: 100);
