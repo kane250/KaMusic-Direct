@@ -384,7 +384,8 @@ class KgDirectClient {
   /// 当前账号 VIP 信息（需登录）。
   Future<UserVipInfo> vipDetail() async {
     final api = await _api();
-    final json = await api.vipDetailRaw('all');
+    // 必须 concept：`busi_type=all` 在本接口上不返回任何业务线。
+    final json = await api.vipDetailRaw('concept');
     final data = (json['data'] as Map?)?.cast<String, dynamic>();
     if (data == null) {
       throw StateError('VIP 查询返回异常（status=${json['status']}）');

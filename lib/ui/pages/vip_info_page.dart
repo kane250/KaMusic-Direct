@@ -23,6 +23,8 @@ class _VipInfoPageState extends State<VipInfoPage> {
   VipReceiveHistory? _history;
   var _isLoading = true;
   var _isClaiming = false;
+  var _isUpgrading = false;
+  String? _upgradeMessage;
   String? _error;
 
   @override
@@ -76,9 +78,36 @@ class _VipInfoPageState extends State<VipInfoPage> {
     }
   }
 
+  /// 单独领取「听歌升级奖励」（概念版 svip 时长）。
+  Future<void> _claimUpgradeReward() async {
+    if (_isUpgrading) return;
+    setState(() => _isUpgrading = true);
+    try {
+      final result =
+          await widget.auth.vipClaim.claimUpgradeReward(widget.auth.session);
+      if (!mounted) return;
+      final message = widget.auth.vipClaim.lastMessage;
+      setState(() => _upgradeMessage = message);
+      if (result?.status == 1) {
+        final hours = result?.rechargeHours ?? 0;
+        if (hours > 0) {
+          Toast.success(message ?? '听歌升级奖励已到账：+$hours 小时');
+        } else {
+          Toast.info(message ?? '听歌升级奖励已领取');
+        }
+      } else {
+        Toast.info(message ?? '听歌升级奖励暂不可领');
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) Toast.error('领取失败：$e');
+    } finally {
+      if (mounted) setState(() => _isUpgrading = false);
+    }
+  }
+
   /// 今天是否已领取且已升级为概念版 VIP。
-  bool _isClaimedToday(VipReceiveHistory? history) {
-    if (history == null) return false;
+  bool _isClaimedToday(VipReceiveHistory? history) {    if (history == null) return false;
     final today = DateTime.now().toIso8601String().split('T').first;
     for (final item in history.items) {
       if (item.day == today &&
@@ -164,6 +193,16 @@ class _VipInfoPageState extends State<VipInfoPage> {
                                   session: widget.auth.session,
                                 ),
                             onClaim: _claimDailyVip,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AnimatedBuilder(
+                          animation: widget.auth.vipClaim,
+                          builder: (context, _) => _UpgradeVipCard(
+                            isRunning:
+                                _isUpgrading || widget.auth.vipClaim.isRunning,
+                            message: _upgradeMessage,
+                            onClaim: _claimUpgradeReward,
                           ),
                         ),
                         if ((_vip?.busiVip.isNotEmpty ?? false)) ...[
@@ -410,6 +449,71 @@ class _DailyVipCard extends StatelessWidget {
                 onChanged: onAutoChanged,
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 听歌升级奖励（概念版 svip 时长），与每日福利分成两个独立入口。
+class _UpgradeVipCard extends StatelessWidget {
+  const _UpgradeVipCard({
+    required this.isRunning,
+    required this.onClaim,
+    this.message,
+  });
+
+  final bool isRunning;
+  final String? message;
+  final VoidCallback onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.headphones_rounded,
+            color: colorScheme.primary,
+            size: 32,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '听歌升级奖励',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message ?? '按听歌时长累计兑换概念版 VIP（svip），与每日福利互不影响',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton.tonal(
+            onPressed: isRunning ? null : onClaim,
+            child: isRunning
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2.2),
+                  )
+                : const Text('领取奖励'),
           ),
         ],
       ),

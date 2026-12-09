@@ -385,11 +385,21 @@ class KgReadApi {
     });
   }
 
-  /// 概念版 VIP 信息（get_union_vip?busi_type=concept）。
+  /// 概念版/豪华版 VIP 信息（get_union_vip）。
+  ///
+  /// 必须带 `product_type=svip`（参照实现还带 `opt_product_types=dvip,qvip`），
+  /// 否则 concept 下的 svip 条目根本不下发，只剩 tvip 一条；
+  /// `busi_type=all` 在这个接口上不返回任何业务线，只能用 `concept`。
   Future<Map<String, dynamic>> vipDetail() => vipDetailRaw('concept');
 
-  Future<Map<String, dynamic>> vipDetailRaw(String busiType) =>
-      _get(KgEndpoints.vipDetail, {'busi_type': busiType});
+  Future<Map<String, dynamic>> vipDetailRaw(String busiType) => _get(
+        KgEndpoints.vipDetail,
+        {
+          'busi_type': busiType,
+          'opt_product_types': 'dvip,qvip',
+          'product_type': 'svip',
+        },
+      );
 
   /// 推荐歌单（specialrec，与 `PlaylistSummary.fromRecommend` 字段对齐）。
   Future<Map<String, dynamic>> specialRecommend(

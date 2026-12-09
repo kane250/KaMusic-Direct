@@ -96,6 +96,40 @@ class VipBackgroundTask extends ChangeNotifier {
     return _run(runKey, force: true);
   }
 
+  /// 单独领取「听歌升级奖励」（概念版 svip 时长），不触发每日福利领取。
+  Future<UpgradeVipResult?> claimUpgradeReward(LoginSession? session) async {
+    if (session?.isValid != true) {
+      _updateStatus(VipClaimStatus.failed, '请先登录酷狗账号');
+      return null;
+    }
+    if (_isRunning) return null;
+    _isRunning = true;
+    _updateStatus(VipClaimStatus.running, '正在领取听歌升级奖励...');
+    try {
+      final result = await _api.upgradeVipReward();
+      if (result.status != 1) {
+        _updateStatus(
+          VipClaimStatus.failed,
+          '听歌升级奖励暂不可领（错误码：${result.errorCode ?? '未知'}）',
+        );
+        return result;
+      }
+      final hours = result.rechargeHours ?? 0;
+      _updateStatus(
+        VipClaimStatus.claimed,
+        hours > 0 ? '听歌升级奖励已到账：+$hours 小时' : '听歌升级奖励已领取',
+      );
+      return result;
+    } catch (error) {
+      _debugLog('claim upgrade reward failed: $error');
+      _updateStatus(VipClaimStatus.failed, '领取听歌奖励失败：$error');
+      return null;
+    } finally {
+      _isRunning = false;
+      notifyListeners();
+    }
+  }
+
   String? _buildRunKey(LoginSession? session) {
     if (session?.isValid != true) {
       return null;
@@ -156,20 +190,30 @@ class VipBackgroundTask extends ChangeNotifier {
           return false;
         }
         await Future<void>.delayed(const Duration(seconds: 1));
-        final upgraded = await _upgradeVipReward();
+        final upgrade = await _upgradeVipReward();
+        final upgraded = upgrade?.status == 1;
+        final hours = upgrade?.rechargeHours ?? 0;
         await _markCompleted(
           runKey,
           VipClaimStatus.claimed,
-          upgraded ? '今日已签到并升级概念版 VIP' : '今日已签到领取畅听 VIP',
+          upgraded
+              ? (hours > 0
+                  ? '今日已签到并升级概念版 VIP（+$hours 小时）'
+                  : '今日已签到并升级概念版 VIP')
+              : '今日已签到领取畅听 VIP',
         );
         onClaimSuccess?.call();
         return true;
       } else if (todayRecord.vipType == 'tvip' || force) {
-        final upgraded = await _upgradeVipReward();
+        final upgrade = await _upgradeVipReward();
+        final upgraded = upgrade?.status == 1;
+        final hours = upgrade?.rechargeHours ?? 0;
         await _markCompleted(
           runKey,
           upgraded ? VipClaimStatus.claimed : VipClaimStatus.alreadyClaimed,
-          upgraded ? '今日已升级为概念版 VIP' : '今日概念版 VIP 已领取',
+          upgraded
+              ? (hours > 0 ? '今日已升级为概念版 VIP（+$hours 小时）' : '今日已升级为概念版 VIP')
+              : '今日概念版 VIP 已领取',
         );
         onClaimSuccess?.call();
         return true;
@@ -194,17 +238,18 @@ class VipBackgroundTask extends ChangeNotifier {
     }
   }
 
-  Future<bool> _upgradeVipReward() async {
+  Future<UpgradeVipResult?> _upgradeVipReward() async {
     try {
       final result = await _api.upgradeVipReward();
       if (result.status != 1) {
         _debugLog('upgrade vip failed, error=${result.errorCode}');
-        return false;
+        return result;
       }
-      return true;
+      _debugLog('upgrade vip ok, recharge_hours=${result.rechargeHours}');
+      return result;
     } catch (error) {
       _debugLog('upgrade vip exception: $error');
-      return false;
+      return null;
     }
   }
 

@@ -201,15 +201,23 @@ class OneDayVipResult {
 }
 
 class UpgradeVipResult {
-  const UpgradeVipResult({this.status, this.errorCode});
+  const UpgradeVipResult({this.status, this.errorCode, this.rechargeHours});
 
   final int? status;
   final int? errorCode;
 
+  /// 本次听歌升级奖励发放的时长（小时）。接口在 `data.recharge_hours` 下发，
+  /// 为 0/缺失表示本次没有新增时长（已领过或时长不足）。
+  final int? rechargeHours;
+
   factory UpgradeVipResult.fromJson(Map<String, dynamic> json) {
+    final data = json['data'];
     return UpgradeVipResult(
       status: asInt(json['status']),
       errorCode: asInt(json['error_code']),
+      rechargeHours:
+          asInt(data is Map ? data['recharge_hours'] : null) ??
+              asInt(json['recharge_hours']),
     );
   }
 }
