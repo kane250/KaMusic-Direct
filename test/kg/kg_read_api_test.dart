@@ -1,0 +1,40 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kamusic/core/kg/kg_read_api.dart';
+
+void main() {
+  test('搜索映射：取 OriSongName、跳过无 FileHash 条目', () {
+    final songs = KgReadApi.parseSearchSongs({
+      'status': 1,
+      'data': {
+        'lists': [
+          {
+            'FileName': '周杰伦 - 晴天',
+            'OriSongName': '晴天',
+            'SingerName': '周杰伦',
+            'FileHash': 'B3A52A7A958BF0AED0EBFBA2E9A818B7',
+            'AlbumID': 123,
+            'Duration': 269,
+          },
+          {'FileName': '无标题', 'SingerName': '某人'},
+          {
+            'FileName': '某某 - 另一首',
+            'SingerName': '某某',
+            'FileHash': 'HASH2',
+          },
+        ],
+      },
+    });
+    expect(songs.length, 2);
+    expect(songs.first.title, '晴天');
+    expect(songs.first.artist, '周杰伦');
+    expect(songs.first.duration, const Duration(seconds: 269));
+    expect(songs.first.albumId, '123');
+    // 无 OriSongName 时用 FileName 的破折号后半段
+    expect(songs.last.title, '另一首');
+  });
+
+  test('非预期结构返回空列表', () {
+    expect(KgReadApi.parseSearchSongs({'data': null}), isEmpty);
+    expect(KgReadApi.parseSearchSongs(const {}), isEmpty);
+  });
+}
