@@ -14,7 +14,9 @@ class AppConfig {
   /// 的 1.x 比较而持续提示「发现新版本」。
   static const selfVersioned = true;
 
-  static const _defaultApiBaseUrl = 'https://music.api.hoilai.cn';
+  /// 酷狗中转已删净：不再提供默认中间服务器地址（2026-12-09 决策②）。
+  /// 该值仅作历史配置兼容展示，任何酷狗请求都不会使用它。
+  static const _defaultApiBaseUrl = '';
   static const _customBaseUrlKey = 'settings.custom_api_base_url';
 
   /// 网易云系（wyy）默认服务地址；可自建 NeteaseCloudMusicApi 后替换。
