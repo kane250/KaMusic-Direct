@@ -322,6 +322,29 @@ class AuthController extends ChangeNotifier {
           session = direct;
           _api.setSession(direct);
           notifyListeners();
+          // 后台补一次中间服务器刷新，只为续期 session_id（回退链路要用）；
+          // 失败不影响直连登录态。
+          final prefs = await SharedPreferences.getInstance();
+          final legacyToken = prefs.getString(_tokenKey);
+          if (legacyToken != null && legacyToken.isNotEmpty) {
+            try {
+              await _api.refreshToken(
+                current: LoginSession(
+                  userId: prefs.getString(_userIdKey),
+                  token: legacyToken,
+                  t1: prefs.getString(_t1Key),
+                  sessionId: prefs.getString(_sessionIdKey),
+                ),
+              );
+              final sid = _api.clientSessionId;
+              if (sid != null && sid.isNotEmpty) {
+                await prefs.setString(_sessionIdKey, sid);
+                _api.setSession(direct);
+              }
+            } catch (_) {
+              // 忽略：直连不受影响
+            }
+          }
           return;
         }
       }
@@ -525,7 +548,8 @@ class AuthController extends ChangeNotifier {
           await prefs.remove(_likedHashesKey);
           await prefs.setString(_tokenKey, nextSession.token ?? '');
           await prefs.setString(_t1Key, nextSession.t1 ?? '');
-          await prefs.setString(_sessionIdKey, '');
+          // 注意：不要动 _sessionIdKey——它属于中间服务器的登录态，
+          // 清空会让回退链路直接 20028（历史回归点）。
           await prefs.setString(_userIdKey, nextSession.userId ?? '');
           result = PhoneLoginResult.success(nextSession);
           return;

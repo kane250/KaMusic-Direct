@@ -137,7 +137,7 @@ class KgDirectClient {
     final audio = await _resolveAudio(api, song);
     debugPrint('[KaMusic][kg] picked hash=${audio.hash} audioId=${audio.albumAudioId}');
     final hash = audio.hash;
-    final result = await api.streamUrl(
+    var resolved = await api.streamUrl(
       hash,
       albumAudioId: audio.albumAudioId,
       token: _session.token,
@@ -145,17 +145,23 @@ class KgDirectClient {
       vipType: _session.vipType,
       userId: _session.userid,
     );
-    if (result == null || result.url.isEmpty) {
+    // 带登录态取不到时按匿名重试一次：免费曲匿名可取，
+    // 失效 token 会被判为未验证，连免费曲也拿不到。
+    if ((resolved == null || resolved.url.isEmpty) && _session.token.isNotEmpty) {
+      debugPrint('[KaMusic][kg] retry anonymous');
+      resolved = await api.streamUrl(hash, albumAudioId: audio.albumAudioId);
+    }
+    if (resolved == null || resolved.url.isEmpty) {
       debugPrint('[KaMusic][kg] stream null userid=${_session.userid} token=${_session.token.isNotEmpty}');
       throw StateError('直连未返回播放地址');
     }
     return PlayUrl(
-      url: result.url,
+      url: resolved.url,
       hash: hash,
-      actualBr: result.bitrate > 0 ? result.bitrate : null,
-      actualFormat: result.url.contains('.flac')
+      actualBr: resolved.bitrate > 0 ? resolved.bitrate : null,
+      actualFormat: resolved.url.contains('.flac')
           ? 'flac'
-          : (result.url.contains('.mp3') ? 'mp3' : null),
+          : (resolved.url.contains('.mp3') ? 'mp3' : null),
     );
   }
 
