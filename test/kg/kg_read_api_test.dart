@@ -107,6 +107,41 @@ void main() {
     expect(KgReadApi.parseSearchSongs(const {}), isEmpty);
   });
 
+
+  test('我的歌单映射：收藏歌单改用 list_create_gid 读曲目', () {
+    final created = PlaylistSummary.fromKugouList({
+      'listid': 2,
+      'name': '我喜欢',
+      'type': 0,
+      'is_def': 2,
+      'count': 278,
+      'global_collection_id': 'collection_3_2155311076_2_0',
+      'list_create_userid': 2155311076,
+      'list_create_listid': 2,
+      'list_create_gid': 'collection_3_2155311076_2_0',
+    }, currentUserId: '2155311076');
+    expect(created.id, '2');
+    expect(created.sourceGlobalId, 'collection_3_2155311076_2_0');
+    expect(created.isCreatedPlaylist, isTrue);
+
+    final collected = PlaylistSummary.fromKugouList({
+      'listid': 3,
+      'name': '空灵鼓.越南鼓DJ混搭',
+      'type': 1,
+      'count': 124,
+      'global_collection_id': 'collection_3_2155311076_3_0',
+      'list_create_userid': 729974145,
+      'list_create_listid': 53,
+      'list_create_gid': 'collection_3_729974145_53_0',
+    }, currentUserId: '2155311076');
+    // 本地 listid=3 读不到曲目，必须用所有者的 gid
+    expect(collected.id, 'collection_3_729974145_53_0');
+    expect(collected.sourceListId, '53');
+    expect(collected.creatorUserId, '729974145');
+    expect(collected.isCreatedPlaylist, isFalse);
+    expect(collected.isCollectedAlbum, isFalse);
+  });
+
   test('私人FM：反馈参数进 body，song_list 可映射', () async {
     Map<String, dynamic>? captured;
     final client = MockClient((req) async {
@@ -154,6 +189,38 @@ void main() {
     expect(songs.single.title, '我期待的不是雪');
     expect(songs.single.albumAudioId, '594096124');
     expect(songs.single.duration, const Duration(seconds: 166));
+  });
+
+
+  test('VIP 直连映射：su_vip_end_time 与 busi_type 推断', () {
+    final info = UserVipInfo.fromKugouUnion({
+      'userid': 2155311076,
+      'is_vip': 0,
+      'vip_type': 0,
+      'vip_end_time': '',
+      'su_vip_end_time': '',
+      'busi_vip': [
+        {'is_vip': 0, 'busi_type': '', 'product_type': '', 'vip_end_time': ''},
+      ],
+    });
+    expect(info.userId, '2155311076');
+    expect(info.isVip, 0);
+    expect(info.hasActiveVip, isFalse);
+    expect(info.displayLabel, '暂未开通 VIP');
+
+    final active = UserVipInfo.fromKugouUnion({
+      'userid': 1,
+      'is_vip': 1,
+      'vip_type': 6,
+      'su_vip_end_time': '2027-01-01 00:00:00',
+      'busi_vip': [
+        {'is_vip': 1, 'busi_type': 'concept', 'product_type': 'concept', 'vip_end_time': '2027-02-01'},
+      ],
+    });
+    expect(active.hasActiveVip, isTrue);
+    expect(active.isSuperVip, isTrue);
+    expect(active.hasActiveConceptVip, isTrue);
+    expect(active.displayLabel, '豪华VIP');
   });
 
   test('每日推荐映射：日期格式化、hash/album_audio_id 与时长', () {

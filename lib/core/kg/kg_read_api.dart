@@ -39,6 +39,9 @@ class KgEndpoints {
   static const personalRecommend = KgEndpoint(
       KgConfig.hostGateway, '/v2/personal_recommend',
       router: 'persnfm.service.kugou.com');
+  static const cloudList = KgEndpoint('https://mcloudservice.kugou.com', '/v1/get_list');
+  static const cloudSongUrl =
+      KgEndpoint(KgConfig.hostGateway, '/bsstrackercdngz/v2/query_musicclound_url');
   static const listAllFile = KgEndpoint(KgConfig.hostGateway, '/v4/get_list_all_file');
   static const userPlaylists = KgEndpoint(KgConfig.hostGateway, '/v7/get_all_list');
   static const claimDailyVip = KgEndpoint(
@@ -326,6 +329,86 @@ class KgReadApi {
       if (hash != null && hash.isNotEmpty) 'hash': hash,
       if (songId != null && songId.isNotEmpty) 'songid': songId,
       'playtime': ?playtime,
+    });
+  }
+
+  /// 云盘歌曲列表（需登录）。请求体与响应都是歌单 AES 包装的二进制。
+  Future<Map<String, dynamic>> cloudListRaw({int page = 1, int pageSize = 30}) async {
+    final (cipherB64, aesKey) = KgCrypto.playlistAesEncrypt(
+        jsonEncode({'page': page, 'pagesize': pageSize, 'getkmr': 1}));
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final loginKey = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    final p = KgCrypto.rsaPkcs1Hex(
+      n: BigInt.parse(KgLoginKeys.rsaN, radix: 16),
+      e: KgLoginKeys.rsaE,
+      data: jsonEncode({
+        'aes': aesKey,
+        'uid': identity.userid,
+        'token': identity.token,
+      }),
+    ).toUpperCase();
+    final uri = Uri.parse(
+            '${KgEndpoints.cloudList.host}${KgEndpoints.cloudList.path}')
+        .replace(queryParameters: {
+      'clienttime': '$now',
+      'mid': identity.mid,
+      'key': loginKey,
+      'clientver': '${identity.clientver}',
+      'appid': '${identity.appid}',
+      'p': p,
+    });
+    final res = await _client.post(
+      uri,
+      headers: {
+        'User-Agent': KgConfig.uaLite,
+        'Content-Type': 'application/octet-stream',
+        ...KgConfig.riskHeaders,
+      },
+      body: base64Decode(cipherB64),
+    ).timeout(KgConfig.requestTimeout);
+    if (res.statusCode != 200) {
+      throw StateError('HTTP ${res.statusCode} ${KgEndpoints.cloudList.path}');
+    }
+    String plain;
+    try {
+      plain = KgCrypto.playlistAesDecrypt(res.bodyBytes, aesKey);
+    } catch (_) {
+      // 部分网关会先返回 {"data":"<Base64 密文>"} 外壳。
+      final text = utf8.decode(res.bodyBytes);
+      final json = jsonDecode(text);
+      final encrypted = json is Map ? json['data'] : null;
+      if (encrypted is! String || encrypted.isEmpty) rethrow;
+      plain = KgCrypto.playlistAesDecrypt(base64Decode(encrypted), aesKey);
+    }
+    final json = jsonDecode(plain);
+    if (json is! Map<String, dynamic>) throw StateError('云盘响应异常');
+    return json;
+  }
+
+  /// 云盘歌曲直链（需登录）。
+  Future<Map<String, dynamic>> cloudSongUrl(
+    String hash, {
+    String albumAudioId = '0',
+    String audioId = '0',
+    String name = '',
+    int pid = 20026,
+  }) {
+    final normalized = hash.toLowerCase();
+    final key = KgCrypto.md5Hex('musicclound$normalized$pid${KgConfig.saltCloud}');
+    return _get(KgEndpoints.cloudSongUrl, {
+      'hash': normalized,
+      'ssa_flag': 'is_fromtrack',
+      'version': '20102',
+      'ssl': '0',
+      'album_audio_id': albumAudioId,
+      'pid': '$pid',
+      'audio_id': audioId,
+      'kv_id': '2',
+      'key': key,
+      'bucket': 'musicclound',
+      'name': name,
+      'with_res_tag': '0',
     });
   }
 

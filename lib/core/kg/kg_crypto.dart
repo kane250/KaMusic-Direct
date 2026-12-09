@@ -91,6 +91,29 @@ class KgCrypto {
     return (aes256CbcHex(key, data), key);
   }
 
+  /// 歌单/云盘接口的 AES 包装：6 位随机 key，MD5 后前 16 字符作 key、
+  /// 后 16 字符作 IV（与参照实现的 PlaylistAesEncrypt 一致）。
+  /// 返回 (Base64 密文, 明文 key)。
+  static (String, String) playlistAesEncrypt(String data) {
+    final key = randomKey(6).toLowerCase();
+    final (k, iv) = _playlistKeyIv(key);
+    return (base64Encode(_cbc(k, iv, utf8.encode(data))), key);
+  }
+
+  /// 解密歌单/云盘接口的响应字节。
+  static String playlistAesDecrypt(List<int> cipherBytes, String key) {
+    final (k, iv) = _playlistKeyIv(key);
+    return utf8.decode(_cbc(k, iv, cipherBytes, encrypt: false));
+  }
+
+  static (List<int>, List<int>) _playlistKeyIv(String key) {
+    final md5Key = md5Hex(key);
+    return (
+      utf8.encode(md5Key.substring(0, 16)),
+      utf8.encode(md5Key.substring(16, 32)),
+    );
+  }
+
   /// 随机小写字母数字串。
   static String randomKey(int length) {
     const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';

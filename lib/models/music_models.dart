@@ -300,6 +300,36 @@ class PlaylistSummary {
         (sourceListId != null && sourceListId!.isNotEmpty);
   }
 
+  /// 酷狗直连 `/v7/get_all_list` 单项 → 模型。
+  ///
+  /// 收藏的歌单（type=1）不能用本地 `listid` 读曲目：那是「我」这一侧的
+  /// 收藏序号，直连读会得到空列表。必须换成歌单所有者的
+  /// `list_create_gid`（形如 `collection_3_729974145_53_0`），
+  /// 走 `/pubsongs/v2/get_other_list_file_nofilt` 才能读到真实曲目。
+  factory PlaylistSummary.fromKugouList(
+    Map<String, dynamic> json, {
+    String currentUserId = '',
+  }) {
+    final type = asInt(json['type']);
+    final localListId = asString(json['listid'] ?? json['list_id'] ?? json['id']) ?? '';
+    final createGid = asString(json['list_create_gid']) ?? '';
+    final collectionGid = asString(json['global_collection_id']) ?? '';
+    final useGid = (type == 1) && createGid.isNotEmpty ? createGid : collectionGid;
+    return PlaylistSummary(
+      id: (type == 1 && useGid.isNotEmpty) ? useGid : localListId,
+      title: asString(json['name'] ?? json['listname']) ?? '',
+      subtitle: asString(json['list_create_username']) ?? '',
+      coverUrl: asString(json['pic'] ?? json['cover']),
+      songCount: asInt(json['count']) ?? 0,
+      isDefault: asInt(json['is_def']),
+      creatorUserId: asString(json['list_create_userid']),
+      currentUserId: currentUserId,
+      sourceGlobalId: useGid.isEmpty ? null : useGid,
+      sourceListId: asString(json['list_create_listid']) ?? localListId,
+      type: type,
+    );
+  }
+
   factory PlaylistSummary.fromRecommend(Map<String, dynamic> json) {
     final globalCollectionId = asString(json['global_collection_id']);
     final id = globalCollectionId ?? asString(json['specialid']) ?? '';
@@ -2832,6 +2862,26 @@ class UserVipInfo {
           .toList(),
       isSuperVip: json['isSuperVip'] == true,
       isConceptVip: json['isConceptVip'] == true,
+    );
+  }
+
+  /// 酷狗直连 `get_union_vip?busi_type=all` 的 `data` 节点。
+  ///
+  /// 该接口没有显式的概念版/豪华版开关，只能靠 `su_vip_end_time`
+  /// 与 `busi_vip[].busi_type` 推断。
+  factory UserVipInfo.fromKugouUnion(Map<String, dynamic> data) {
+    final busi = asList(data['busi_vip'])
+        .whereType<Map>()
+        .map((item) => BusiVipInfo.fromJson(asMap(item)))
+        .toList();
+    final superEnd = asString(data['su_vip_end_time']) ?? '';
+    return UserVipInfo(
+      userId: asString(data['userid']),
+      isVip: asInt(data['is_vip']) ?? 0,
+      vipType: asInt(data['vip_type']),
+      busiVip: busi,
+      isSuperVip: superEnd.isNotEmpty,
+      isConceptVip: busi.any((item) => item.isVip && item.busiType == 'concept'),
     );
   }
 

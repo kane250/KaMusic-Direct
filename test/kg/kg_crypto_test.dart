@@ -57,6 +57,14 @@ void main() {
       }
       expect(KgCrypto.krcDecode(base64.encode(bytes)), '[0,100]hello');
     });
+
+    test('歌单 AES：加密后可解密回原文', () {
+      const text = '{"page":1,"pagesize":30,"getkmr":1}';
+      final (cipherB64, key) = KgCrypto.playlistAesEncrypt(text);
+      expect(key.length, 6);
+      final plain = KgCrypto.playlistAesDecrypt(base64.decode(cipherB64), key);
+      expect(plain, text);
+    });
   });
 
   group('KgSigner', () {

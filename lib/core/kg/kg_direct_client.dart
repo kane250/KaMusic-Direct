@@ -132,31 +132,56 @@ class KgDirectClient {
     final raw = await api.userPlaylists(page: page, pageSize: pageSize);
     return [
       for (final item in raw)
-        PlaylistSummary(
-          id: '${item['listid'] ?? item['list_id'] ?? item['id'] ?? ''}',
-          title: '${item['name'] ?? item['listname'] ?? ''}',
-          subtitle: '${item['list_create_username'] ?? ''}',
-          coverUrl: '${item['pic'] ?? item['cover'] ?? ''}'.isEmpty
-              ? null
-              : '${item['pic'] ?? item['cover']}',
-          songCount: (item['count'] as num?)?.toInt() ?? 0,
-          isDefault: (item['is_def'] as num?)?.toInt(),
-          creatorUserId: '${item['list_create_userid'] ?? ''}'.isEmpty
-              ? null
-              : '${item['list_create_userid']}',
+        PlaylistSummary.fromKugouList(
+          Map<String, dynamic>.from(item),
           currentUserId: _session.userid,
-          sourceGlobalId: '${item['global_collection_id'] ?? ''}'.isEmpty
-              ? null
-              : '${item['global_collection_id']}',
-          sourceListId: '${item['listid'] ?? ''}',
-          type: (item['type'] as num?)?.toInt(),
         ),
     ];
   }
 
   Future<List<Song>> playlistSongs(String listId, {int page = 1, int pageSize = 50}) async {
     final api = await _api();
+    if (listId.startsWith('collection_')) {
+      // 收藏/市场歌单按 global_collection_id 拉取，begin_idx 是起始条数。
+      return api.playlistSongs(
+        listId,
+        beginIndex: (page - 1) * pageSize,
+        pageSize: pageSize,
+      );
+    }
     return api.listAllFile(listId, page: page, pageSize: pageSize);
+  }
+
+  /// 一次性取完收藏歌单：`/pubsongs` 按 pagesize 返回原始条数，
+  /// 用一个大 pagesize 直接拿全量，避免分页边界丢歌。
+  Future<List<Song>> playlistSongsAll(String listId) async {
+    final api = await _api();
+    if (listId.startsWith('collection_')) {
+      return api.playlistSongs(listId, beginIndex: 0, pageSize: 1000);
+    }
+    final all = <Song>[];
+    var page = 1;
+    while (true) {
+      final batch = await api.listAllFile(listId, page: page, pageSize: 200);
+      if (batch.isEmpty) break;
+      all.addAll(batch);
+      if (batch.length < 200) break;
+      page++;
+    }
+    return all;
+  }
+
+  /// 歌单信息：优先在「我的歌单」里按 id / global id 反查。
+  Future<PlaylistSummary> playlistInfo(String id) async {
+    final lists = await userPlaylists(pageSize: 100);
+    for (final item in lists) {
+      if (item.id == id ||
+          item.sourceGlobalId == id ||
+          item.sourceListId == id) {
+        return item;
+      }
+    }
+    throw StateError('直连未找到歌单 $id');
   }
 
   Future<List<Song>> searchSongs(String keyword, {int page = 1, int pageSize = 30}) async {
@@ -206,6 +231,51 @@ class KgDirectClient {
       if (songs.length == 5) break;
     }
     return songs;
+  }
+
+  /// 当前账号 VIP 信息（需登录）。
+  Future<UserVipInfo> vipDetail() async {
+    final api = await _api();
+    final json = await api.vipDetailRaw('all');
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    if (data == null) {
+      throw StateError('VIP 查询返回异常（status=${json['status']}）');
+    }
+    return UserVipInfo.fromKugouUnion(data);
+  }
+
+  /// 云盘歌曲列表（需登录）。
+  Future<CloudDriveResult> cloudDrive({int page = 1, int pageSize = 30}) async {
+    final api = await _api();
+    final json = await api.cloudListRaw(page: page, pageSize: pageSize);
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    if (data == null) {
+      throw StateError('云盘返回异常（status=${json['status']}）');
+    }
+    final songs = asList(data['list'])
+        .whereType<Map<String, dynamic>>()
+        .map(CloudDriveSongMeta.fromJson)
+        .where((item) => item.song.hash.isNotEmpty)
+        .map((item) => item.song)
+        .toList();
+    return CloudDriveResult(info: CloudDriveInfo.fromJson(data), songs: songs);
+  }
+
+  /// 云盘歌曲直链（需登录）。
+  Future<PlayUrl> cloudSongUrl(Song song) async {
+    final api = await _api();
+    final json = await api.cloudSongUrl(
+      song.hash,
+      albumAudioId: song.albumAudioId ?? '0',
+      audioId: song.albumAudioId ?? '0',
+      name: song.title,
+    );
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    final url = '${data?['url'] ?? ''}';
+    if (url.isEmpty) {
+      throw StateError('云盘未返回播放地址');
+    }
+    return PlayUrl(url: url, hash: '${data?['hash'] ?? song.hash}');
   }
 
   Future<PlayUrl> songUrl(Song song, {AudioQuality quality = AudioQuality.standard}) async {

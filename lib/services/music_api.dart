@@ -487,6 +487,17 @@ class MusicApi {
 
   /// 获取当前登录用户 VIP 信息。
   Future<UserVipInfo> vipDetail() async {
+    // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final info = await KgDirectClient.instance.vipDetail();
+        debugPrint('[KaMusic][kg] direct vip is_vip=${info.isVip} type=${info.vipType}');
+        return info;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct vip failed: $error');
+        throw ApiException('直连查询VIP失败：$error');
+      }
+    }
     final json = asMap(await _client.get('/user/vip/detail'));
     return UserVipInfo.fromJson(json);
   }
@@ -905,6 +916,16 @@ class MusicApi {
         .toList();
   }
   Future<PlaylistSummary> playlistInfo(String id) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final info = await KgDirectClient.instance.playlistInfo(id);
+        debugPrint('[KaMusic][kg] direct playlist info ok id=$id');
+        return info;
+      } catch (error) {
+        // 广场/导入歌单暂未直连，先保留中间服务器兜底。
+        debugPrint('[KaMusic][kg] direct playlist info miss: $error');
+      }
+    }
     final json = asMap(await _client.get('/playlist/detail', {'ids': id}));
     return PlaylistSummary.fromDetail(json);
   }
@@ -918,6 +939,19 @@ class MusicApi {
     if (!fetchAll) {
       final songPage = await playlistSongPage(id, page: page, pageSize: pageSize);
       return songPage.songs;
+    }
+
+    // 收藏歌单走直连：接口按 pagesize 返回原始条数，一次取全量。
+    if (id.startsWith('collection_') &&
+        await KgDirectClient.instance.isEnabled()) {
+      try {
+        final songs = await KgDirectClient.instance.playlistSongsAll(id);
+        debugPrint('[KaMusic][kg] direct playlist all n=${songs.length} id=$id');
+        return songs;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct playlist all failed: $error');
+        throw ApiException('直连获取歌单曲目失败：$error');
+      }
     }
 
     final allSongs = <Song>[];
@@ -1105,6 +1139,18 @@ class MusicApi {
     int page = 1,
     int pageSize = 30,
   }) async {
+    // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final result = await KgDirectClient.instance
+            .cloudDrive(page: page, pageSize: pageSize);
+        debugPrint('[KaMusic][kg] direct cloud n=${result.songs.length} total=${result.info.totalCount}');
+        return result;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct cloud failed: $error');
+        throw ApiException('直连获取云盘失败：$error');
+      }
+    }
     final json = asMap(
       await _client.get('/user/cloud', {'page': page, 'pagesize': pageSize}),
     );
@@ -1120,6 +1166,17 @@ class MusicApi {
 
   /// 获取云盘歌曲的播放地址。
   Future<PlayUrl> cloudSongUrl(Song song) async {
+    // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final url = await KgDirectClient.instance.cloudSongUrl(song);
+        debugPrint('[KaMusic][kg] direct cloud url ok');
+        return url;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct cloud url failed: $error');
+        throw ApiException('直连云盘取流失败：$error');
+      }
+    }
     final json = asMap(
       await _client.get('/user/cloud/url', {
         'hash': song.hash,
