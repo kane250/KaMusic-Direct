@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kamusic/core/kg/kg_read_api.dart';
+import 'package:kamusic/core/kg/kg_transport.dart';
 
 void main() {
   test('搜索映射：取 OriSongName、跳过无 FileHash 条目', () {
@@ -31,6 +32,11 @@ void main() {
     expect(songs.first.albumId, '123');
     // 无 OriSongName 时用 FileName 的破折号后半段
     expect(songs.last.title, '另一首');
+  });
+
+  test('歌词：hash 与 keyword 都为空时短路返回', () async {
+    final api = KgReadApi(identity: const KgIdentity(mid: 'm'));
+    expect(await api.lyric(), '');
   });
 
   test('非预期结构返回空列表', () {

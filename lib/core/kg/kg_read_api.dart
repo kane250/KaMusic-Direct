@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../models/music_models.dart';
 import 'kg_config.dart';
+import 'kg_crypto.dart';
 import 'kg_transport.dart';
 
 /// 单端点描述。
@@ -24,6 +25,9 @@ class KgEndpoints {
       router: 'msearch.kugou.com');
   static const searchSuggest = KgEndpoint(KgConfig.hostGateway, '/v2/getSearchTip',
       router: 'searchtip.kugou.com');
+  static const lyricSearch = KgEndpoint(KgConfig.hostLyrics, '/v1/search');
+  static const lyricLegacySearch = KgEndpoint(KgConfig.hostLyrics, '/search');
+  static const lyricDownload = KgEndpoint(KgConfig.hostLyrics, '/download');
 }
 
 /// 匿名只读接口（S4-A：搜索族）。
@@ -68,6 +72,51 @@ class KgReadApi {
       }
     }
     return hints;
+  }
+
+  /// 取歌词文本：先按 hash 搜候选，再下载；krc 自动解码为 LRC 风格文本。
+  ///
+  /// [hash] 与 [keyword] 至少给一个；两者都空时返回空串。
+  Future<String> lyric({String hash = '', String keyword = ''}) async {
+    if (hash.isEmpty && keyword.isEmpty) return '';
+    var json = await _get(KgEndpoints.lyricSearch, {
+      'appid': '${KgConfig.appidLite}',
+      'clientver': '${KgConfig.clientverLite}',
+      'duration': '0',
+      'hash': hash,
+      'keyword': keyword,
+      'lrctxt': '1',
+      'man': 'no',
+    });
+    var candidates = json['candidates'];
+    if (candidates is! List || candidates.isEmpty) {
+      // 直连 IP 可能被风控返回空，回退老接口（结构一致）。
+      json = await _get(KgEndpoints.lyricLegacySearch, {
+        'ver': '1',
+        'man': 'yes',
+        'client': 'pc',
+        'duration': '0',
+        'hash': hash,
+        'keyword': keyword,
+      });
+      candidates = json['candidates'];
+    }
+    if (candidates is! List || candidates.isEmpty) return '';
+    final first = candidates.whereType<Map>().firstOrNull;
+    final id = '${first?['id'] ?? ''}';
+    final accesskey = '${first?['accesskey'] ?? ''}';
+    if (id.isEmpty) return '';
+    final dl = await _get(KgEndpoints.lyricDownload, {
+      'ver': '1',
+      'client': 'android',
+      'id': id,
+      'accesskey': accesskey,
+      'fmt': 'krc',
+      'charset': 'utf8',
+    });
+    final content = '${dl['content'] ?? ''}';
+    if (content.isEmpty) return '';
+    return KgCrypto.krcDecode(content);
   }
 
   Future<Map<String, dynamic>> _get(
