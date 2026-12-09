@@ -1051,8 +1051,8 @@ class _KgDirectSwitchTileState extends State<_KgDirectSwitchTile> {
     return _SettingsSwitchTile(
       icon: Icons.settings_ethernet_rounded,
       iconColor: Theme.of(context).colorScheme.primary,
-      title: '直连酷狗（实验）',
-      subtitle: '直接连接官方服务器；失败自动回退中间服务器',
+      title: '仅直连酷狗',
+      subtitle: '已移除中间服务器依赖；关闭仅作为应急回退',
       value: _value ?? false,
       onChanged: (v) async {
         await KgDirectClient.instance.setEnabled(v);

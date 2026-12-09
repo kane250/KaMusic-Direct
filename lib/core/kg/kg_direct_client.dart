@@ -31,7 +31,8 @@ class KgDirectClient {
   Future<bool> isEnabled() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool(_enabledKey) ?? false;
+      // 酷狗已改为「仅直连」：默认开启，关闭仅作为应急回退。
+      return prefs.getBool(_enabledKey) ?? true;
     } catch (_) {
       // 测试环境或插件不可用时按关闭处理，避免影响主链路。
       return false;

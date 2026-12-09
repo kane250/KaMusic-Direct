@@ -1028,7 +1028,9 @@ class MusicApi {
         debugPrint('[KaMusic][kg] direct url bitrate=${direct.actualBr} ${song.title}');
         return direct;
       } catch (error) {
-        debugPrint('[KaMusic][kg] direct songUrl failed, fallback: $error');
+        debugPrint('[KaMusic][kg] direct songUrl failed: $error');
+        // 不给回退：VIP/版权曲目在直连侧无地址，明确告知用户。
+        throw ApiException('该歌曲需要会员权益或暂时不可用（直连无播放地址）');
       }
     }
     // `album_audio_id` 必须是数字 ID；旧缓存里可能残留用 hash 冒充的值，
@@ -1279,17 +1281,16 @@ class MusicApi {
     int page = 1,
     int pageSize = 30,
   }) async {
-    // 直连通道优先；失败自动退回中间服务器，保证可用性。
+    // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
     if (await KgDirectClient.instance.isEnabled()) {
       try {
         final songs =
             await KgDirectClient.instance.searchSongs(keywords, page: page, pageSize: pageSize);
-        if (songs.isNotEmpty) {
-          debugPrint('[KaMusic][kg] direct search ok n=${songs.length}');
-          return songs;
-        }
+        debugPrint('[KaMusic][kg] direct search ok n=${songs.length}');
+        return songs;
       } catch (error) {
-        debugPrint('[KaMusic][kg] direct search failed, fallback: $error');
+        debugPrint('[KaMusic][kg] direct search failed: $error');
+        throw ApiException('直连搜索失败：$error');
       }
     }
     final raw = await _client.get('/search', {
