@@ -95,7 +95,10 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '登录或服务请求失败，详细错误信息如下：',
+                '登录或服务请求失败，详细错误信息如下：'
+                '若这是从未注册过的全新手机号，请先在酷狗官方 App '
+                '或网页注册通道 kugou.com/reg/web '
+                '完成首次注册后再回来登录。',
                 style: TextStyle(
                   fontSize: 13,
                   color: colorScheme.onSurfaceVariant,
@@ -609,8 +612,10 @@ class _LoginForm extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '没有酷狗账号？直接输入手机号获取验证码即可，'
-              '首次登录会自动注册并登录，无需单独注册。',
+              '已注册的酷狗账号输入手机号验证码即可登录。'
+              '全新手机号无法在此直接注册：请先在酷狗官方 App 或'
+              '网页注册通道 kugou.com/reg/web '
+              '完成首次登录注册，再回到这里登录。',
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 height: 1.4,
