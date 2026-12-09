@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../models/music_models.dart';
 import 'kg_config.dart';
 import 'kg_crypto.dart';
+import 'kg_login.dart';
 import 'kg_signer.dart';
 import 'kg_transport.dart';
 
@@ -32,6 +33,9 @@ class KgEndpoints {
   static const rankList = KgEndpoint(KgConfig.hostGateway, '/ocean/v6/rank/list');
   static const rankAudio = KgEndpoint(KgConfig.hostGateway, '/openapi/kmr/v2/rank/audio');
   static const vipDetail = KgEndpoint('https://kugouvip.kugou.com', '/v1/get_union_vip');
+  static const userInfo = KgEndpoint(KgConfig.hostGateway, '/v3/get_my_info');
+  static const listAllFile = KgEndpoint(KgConfig.hostGateway, '/v4/get_list_all_file');
+  static const userPlaylists = KgEndpoint(KgConfig.hostGateway, '/v7/get_all_list');
   static const claimDailyVip = KgEndpoint(
       KgConfig.hostGateway, '/youth/v1/recharge/receive_vip_listen_song');
   static const playUrlV6 = KgEndpoint('http://tracker.kugou.com', '/v6/priv_url');
@@ -252,6 +256,91 @@ class KgReadApi {
   Future<Map<String, dynamic>> vipDetailRaw(String busiType) =>
       _get(KgEndpoints.vipDetail, {'busi_type': busiType});
 
+  /// 用户资料（需登录）。
+  Future<Map<String, dynamic>> userInfo() {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final pk = KgCrypto.rsaRawHex(
+      n: BigInt.parse(KgLoginKeys.rsaN, radix: 16),
+      e: KgLoginKeys.rsaE,
+      data: jsonEncode({'token': identity.token, 'clienttime': now}),
+    ).toUpperCase();
+    return _postWithRouter(
+      KgEndpoints.userInfo,
+      'usercenter.kugou.com',
+      {
+        'visit_time': now,
+        'usertype': 1,
+        'p': pk,
+        'userid': int.tryParse(identity.userid) ?? 0,
+      },
+      query: {'plat': '1', 'clienttime': '$now'},
+    );
+  }
+
+  /// 用户歌单曲目（/v4/get_list_all_file，需登录）。
+  Future<List<Song>> listAllFile(String listId, {int page = 1, int pageSize = 50}) async =>
+      parseKmrSongs(await listAllFileRawList(listId, page: page, pageSize: pageSize));
+
+  Future<List<dynamic>> listAllFileRawList(String listId, {int page = 1, int pageSize = 50}) async {
+    final json = await listAllFileRaw(listId, page: page, pageSize: pageSize);
+    final data = json['data'];
+    final list = data is Map ? data['songs'] ?? data['info'] ?? data['list'] : data;
+    return list is List ? list : const [];
+  }
+
+  Future<Map<String, dynamic>> listAllFileRaw(
+    String listId, {
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    final json = await _postWithRouter(
+      KgEndpoints.listAllFile,
+      'cloudlist.service.kugou.com',
+      {
+        'listid': listId,
+        'userid': identity.userid,
+        'area_code': 1,
+        'show_relate_goods': 0,
+        'pagesize': pageSize,
+        'allplatform': 1,
+        'show_cover': 1,
+        'type': 0,
+        'token': identity.token,
+        'page': page,
+      },
+    );
+    return json;
+  }
+
+  /// 用户歌单（自建+收藏，需登录）。
+  Future<List<Map<String, dynamic>>> userPlaylists({int page = 1, int pageSize = 30}) async {
+    final json = await _postWithRouter(
+      KgEndpoints.userPlaylists,
+      'cloudlist.service.kugou.com',
+      {
+        'userid': identity.userid,
+        'token': identity.token,
+        'total_ver': 979,
+        'type': 2,
+        'page': page,
+        'pagesize': pageSize,
+      },
+      query: {'plat': '1', 'userid': identity.userid, 'token': identity.token},
+    );
+    final data = json['data'];
+    final list = data is Map ? data['info'] ?? data['list'] : data;
+    if (list is! List) return const [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, dynamic>> _postWithRouter(
+    KgEndpoint ep,
+    String router,
+    Map<String, Object?> body, {
+    Map<String, String> query = const {},
+  }) =>
+      _post(ep, body, router: router, query: query);
+
   /// 领取当天「概念版听歌权益」（每日一次，幂等）。
   Future<Map<String, dynamic>> claimDailyVip({DateTime? day}) {
     final d = day ?? DateTime.now();
@@ -449,12 +538,13 @@ class KgReadApi {
     Map<String, Object?> body, {
     Map<String, String> extraHeaders = const {},
     Map<String, String> query = const {},
+    String? router,
   }) async {
     final req = KgRequestBuilder.build(
       baseUrl: ep.host,
       path: ep.path,
       identity: identity,
-      router: ep.router,
+      router: router ?? ep.router,
       params: query,
       body: jsonEncode(body),
     );
@@ -483,7 +573,8 @@ class KgReadApi {
       if (hash.isEmpty) continue;
       final base = item['base'];
       final authors = item['authors'];
-      final title = '${item['songname'] ?? (base is Map ? base['audio_name'] : null) ?? item['FileName'] ?? ''}';
+      final title = _cleanTitle(
+          '${item['songname'] ?? item['name'] ?? item['filename'] ?? (base is Map ? base['audio_name'] : null) ?? item['FileName'] ?? ''}');
       if (title.isEmpty) continue;
       songs.add(Song(
         id: hash,
@@ -495,14 +586,43 @@ class KgReadApi {
             (item['album_audio_id'] ?? (base is Map ? base['album_audio_id'] : null))?.toString(),
         albumName: album is Map ? '${album['album_name'] ?? ''}' : null,
         coverUrl: _fixImg(album is Map ? '${album['cover'] ?? album['sizable_cover'] ?? ''}' : ''),
-        duration: _durationOf(audio),
+        duration: _durationOf(audio) ??
+            ((item['timelen'] as num?) == null
+                ? null
+                : Duration(seconds: (item['timelen'] as num).toInt())),
       ));
     }
     return songs;
   }
 
+  /// 去扩展名与「歌手 - 」前缀。
+  static String _cleanTitle(String raw) {
+    var t = raw;
+    for (final ext in ['.mp3', '.flac', '.m4a', '.ape', '.wav']) {
+      if (t.toLowerCase().endsWith(ext)) {
+        t = t.substring(0, t.length - ext.length);
+        break;
+      }
+    }
+    final sep = t.lastIndexOf(' - ');
+    if (sep > 0) t = t.substring(sep + 3);
+    return t.trim();
+  }
+
+  static String? _singerNames(Object? singers) {
+    if (singers is! List) return null;
+    final names = singers
+        .whereType<Map>()
+        .map((e) => '${e['name'] ?? ''}')
+        .where((n) => n.isNotEmpty)
+        .toList();
+    return names.isEmpty ? null : names.join('/');
+  }
+
   static String _artistOf(Object? item, Object? base, Object? authors) {
-    final direct = item is Map ? '${item['author_name'] ?? item['SingerName'] ?? ''}' : '';
+    final direct = item is Map
+        ? '${item['author_name'] ?? item['SingerName'] ?? _singerNames(item['singerinfo']) ?? ''}'
+        : '';
     if (direct.isNotEmpty) return direct;
     if (base is Map) {
       final fromBase = '${base['author_name'] ?? ''}';

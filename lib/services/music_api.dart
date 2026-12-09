@@ -143,6 +143,17 @@ class MusicApi {
     int page = 1,
     int pageSize = 30,
   }) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final lists =
+            await KgDirectClient.instance.userPlaylists(page: page, pageSize: pageSize);
+        debugPrint('[KaMusic][kg] direct playlists n=${lists.length}');
+        return lists;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct playlists failed: $error');
+        throw ApiException('直连获取歌单失败：$error');
+      }
+    }
     final json = asMap(
       await _client.get('/user/playlist', {'page': page, 'pagesize': pageSize}),
     );
@@ -973,6 +984,17 @@ class MusicApi {
     int page = 1,
     int pageSize = 80,
   }) async {
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final songs = await KgDirectClient.instance
+            .playlistSongs(id, page: page, pageSize: pageSize);
+        debugPrint('[KaMusic][kg] direct playlist songs n=${songs.length} id=$id');
+        return SongPage(songs: songs, rawItemCount: songs.length);
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct playlist songs failed: $error');
+        throw ApiException('直连获取歌单曲目失败：$error');
+      }
+    }
     final json = await _playlistTrackData(id, page: page, pageSize: pageSize);
     final items = asList(json['songs']);
     final songs = items

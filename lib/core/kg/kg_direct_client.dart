@@ -127,6 +127,29 @@ class KgDirectClient {
     return session;
   }
 
+  Future<List<PlaylistSummary>> userPlaylists({int page = 1, int pageSize = 30}) async {
+    final api = await _api();
+    final raw = await api.userPlaylists(page: page, pageSize: pageSize);
+    return [
+      for (final item in raw)
+        PlaylistSummary(
+          id: '${item['listid'] ?? item['list_id'] ?? item['id'] ?? ''}',
+          title: '${item['listname'] ?? item['name'] ?? ''}',
+          subtitle: '${item['list_create_username'] ?? item['nickname'] ?? ''}',
+          coverUrl: '${item['pic'] ?? item['cover'] ?? ''}'.isEmpty
+              ? null
+              : '${item['pic'] ?? item['cover']}',
+          songCount: (item['songcount'] as num?)?.toInt() ?? 0,
+          isDefault: item['is_default'] == 1 ? 1 : null,
+        ),
+    ];
+  }
+
+  Future<List<Song>> playlistSongs(String listId, {int page = 1, int pageSize = 50}) async {
+    final api = await _api();
+    return api.listAllFile(listId, page: page, pageSize: pageSize);
+  }
+
   Future<List<Song>> searchSongs(String keyword, {int page = 1, int pageSize = 30}) async {
     final api = await _api();
     return api.searchSongs(keyword, page: page, pageSize: pageSize);
