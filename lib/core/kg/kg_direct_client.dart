@@ -106,16 +106,20 @@ class KgDirectClient {
 
   Future<PlayUrl> songUrl(Song song, {AudioQuality quality = AudioQuality.standard}) async {
     final api = await _api();
-    final hash = await _audioHash(api, song);
+    debugPrint('[KaMusic][kg] resolve song=${song.title} album=${song.albumId} audio=${song.albumAudioId}');
+    final audio = await _resolveAudio(api, song);
+    debugPrint('[KaMusic][kg] picked hash=${audio.hash} audioId=${audio.albumAudioId}');
+    final hash = audio.hash;
     final result = await api.streamUrl(
       hash,
-      albumAudioId: song.hasNumericAlbumAudioId ? song.albumAudioId! : '',
+      albumAudioId: audio.albumAudioId,
       token: _session.token,
       vipToken: _session.vipToken,
       vipType: _session.vipType,
       userId: _session.userid,
     );
     if (result == null || result.url.isEmpty) {
+      debugPrint('[KaMusic][kg] stream null userid=${_session.userid} token=${_session.token.isNotEmpty}');
       throw StateError('直连未返回播放地址');
     }
     return PlayUrl(
@@ -128,23 +132,37 @@ class KgDirectClient {
     );
   }
 
-  /// 搜索给的是混音 hash；取流必须用专辑里的音频 hash，按 albumAudioId 对齐。
-  Future<String> _audioHash(KgReadApi api, Song song) async {
+  /// 搜索给的是混音 hash 与混音 id；取流必须用专辑里的音频 hash + 对应 album_audio_id。
+  Future<({String hash, String albumAudioId})> _resolveAudio(
+      KgReadApi api, Song song) async {
     final albumId = song.albumId;
     final audioId = song.albumAudioId;
     if (albumId == null || albumId.isEmpty || audioId == null || audioId.isEmpty) {
-      return song.hash;
+      return (hash: song.hash, albumAudioId: song.albumAudioId ?? '');
     }
     try {
-      final tracks = await api.albumSongs(albumId, pageSize: 200);
+      final tracks = await api.albumSongs(albumId, pageSize: 50);
+      debugPrint('[KaMusic][kg] album tracks=${tracks.length}');
       for (final t in tracks) {
-        if (t.albumAudioId == audioId) return t.hash;
+        if (t.albumAudioId == audioId) {
+          return (hash: t.hash, albumAudioId: t.albumAudioId ?? audioId);
+        }
+      }
+      // album_audio_id 常与搜索结果不同（搜索给的是混音 id），退化为标题匹配。
+      final want = _norm(song.title);
+      for (final t in tracks) {
+        if (_norm(t.title) == want) {
+          return (hash: t.hash, albumAudioId: t.albumAudioId ?? audioId);
+        }
       }
     } catch (error) {
       debugPrint('[KaMusic][kg] album lookup failed: $error');
     }
-    return song.hash;
+    return (hash: song.hash, albumAudioId: song.albumAudioId ?? '');
   }
+
+  static String _norm(String text) =>
+      text.replaceAll(RegExp(r'\s+'), '').toLowerCase();
 
   static final _rand = Random.secure();
 
