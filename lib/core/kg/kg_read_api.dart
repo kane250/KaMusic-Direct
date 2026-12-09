@@ -31,6 +31,9 @@ class KgEndpoints {
   static const lyricDownload = KgEndpoint(KgConfig.hostLyrics, '/download');
   static const rankList = KgEndpoint(KgConfig.hostGateway, '/ocean/v6/rank/list');
   static const rankAudio = KgEndpoint(KgConfig.hostGateway, '/openapi/kmr/v2/rank/audio');
+  static const vipDetail = KgEndpoint('https://kugouvip.kugou.com', '/v1/get_union_vip');
+  static const claimDailyVip = KgEndpoint(
+      KgConfig.hostGateway, '/youth/v1/recharge/receive_vip_listen_song');
   static const playUrlV6 = KgEndpoint('http://tracker.kugou.com', '/v6/priv_url');
   static const privilegeLite =
       KgEndpoint(KgConfig.hostGateway, '/v2/get_res_privilege/lite', router: 'media.store.kugou.com');
@@ -243,6 +246,21 @@ class KgReadApi {
     return parseKmrSongs(list);
   }
 
+  /// 概念版 VIP 信息（get_union_vip?busi_type=concept）。
+  Future<Map<String, dynamic>> vipDetail() => vipDetailRaw('concept');
+
+  Future<Map<String, dynamic>> vipDetailRaw(String busiType) =>
+      _get(KgEndpoints.vipDetail, {'busi_type': busiType});
+
+  /// 领取当天「概念版听歌权益」（每日一次，幂等）。
+  Future<Map<String, dynamic>> claimDailyVip({DateTime? day}) {
+    final d = day ?? DateTime.now();
+    final receiveDay =
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return _post(KgEndpoints.claimDailyVip, const {},
+        query: {'source_id': '90139', 'receive_day': receiveDay});
+  }
+
   /// 取播放地址（v6，Default 签名；V5 签名接口不通时的备选）。
   Future<Map<String, dynamic>> playUrlV6(
     String hash, {
@@ -430,12 +448,14 @@ class KgReadApi {
     KgEndpoint ep,
     Map<String, Object?> body, {
     Map<String, String> extraHeaders = const {},
+    Map<String, String> query = const {},
   }) async {
     final req = KgRequestBuilder.build(
       baseUrl: ep.host,
       path: ep.path,
       identity: identity,
       router: ep.router,
+      params: query,
       body: jsonEncode(body),
     );
     final res = await _client
