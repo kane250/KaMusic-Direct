@@ -44,6 +44,7 @@ class KgRequestBuilder {
     String body = '',
     String salt = KgConfig.saltLite,
     int? clientTimeMs,
+    Map<String, String> extraHeaders = const {},
   }) {
     // 与参照实现一致：调用方显式传入的参数优先，身份参数只做兜底补齐。
     final query = <String, String>{
@@ -64,7 +65,11 @@ class KgRequestBuilder {
       'User-Agent': KgConfig.uaLite,
       'Accept': 'application/json',
       ...KgConfig.riskHeaders,
+      ...extraHeaders,
     };
+    if (body.isNotEmpty) {
+      headers['Content-Type'] = 'application/json; charset=utf-8';
+    }
     if (router.isNotEmpty) headers['x-router'] = router;
 
     return KgRequest(

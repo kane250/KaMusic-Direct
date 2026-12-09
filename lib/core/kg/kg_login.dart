@@ -18,6 +18,7 @@ class KgLoginKeys {
   static const loginRouter = 'login.user.kugou.com';
   static const gitVersion = '5f0b7c4';
   static const apiHost = 'http://login.user.kugou.com';
+  static const loginHost = 'https://loginserviceretry.kugou.com';
 
   /// 概念版 RSA 公钥（1024 位）。
   static const rsaN = 'c40a2d0da76511f3bb1cc2bbd3afbd8bea83b4d6b05b6c13eb8920c53f1af767'
@@ -102,8 +103,9 @@ class KgLoginBuilder {
       if (userid != null && userid.isNotEmpty && userid != '0') 'userid': userid,
     };
     final req = KgRequestBuilder.build(
-      baseUrl: KgLoginKeys.apiHost,
+      baseUrl: KgLoginKeys.loginHost,
       path: '/v7/login_by_verifycode',
+      extraHeaders: const {'support-calm': '1'},
       identity: identity,
       router: KgLoginKeys.loginRouter,
       body: jsonEncode(body),

@@ -48,13 +48,16 @@ class KgCrypto {
     return _hex(_modPow([0x00, 0x02, ...ps, 0x00, ...body], n, e, len));
   }
 
-  /// RSA 裸填充（左侧补零），输出小写 Hex。
+  /// RSA 裸填充，输出小写 Hex。
+  ///
+  /// 与参照实现一致：把明文放在**块首**、尾部补零到模长（不是常见的左补零），
+  /// 再按无符号大端整数做 modPow。登录 pk 用错这个顺序会被服务端判参数错误。
   static String rsaRawHex({required BigInt n, required BigInt e, required String data}) {
     final len = (n.bitLength + 7) >> 3;
     final body = utf8.encode(data);
     final block = body.length >= len
-        ? body.sublist(body.length - len)
-        : [...List<int>.filled(len - body.length, 0), ...body];
+        ? body.sublist(0, len)
+        : [...body, ...List<int>.filled(len - body.length, 0)];
     return _hex(_modPow(block, n, e, len));
   }
 

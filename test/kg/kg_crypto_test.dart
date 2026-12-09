@@ -37,6 +37,15 @@ void main() {
       expect(hex.endsWith('78'), isTrue); // 'x' = 0x78
     });
 
+    test('RSA 裸加密为右补零（对齐参照实现）', () {
+      final n = BigInt.parse('ff' * 128, radix: 16);
+      // e=1 时结果为填充块本身：明文在块首、尾部补零
+      final hex = KgCrypto.rsaRawHex(n: n, e: BigInt.one, data: 'AB');
+      expect(hex.length, 256);
+      expect(hex.startsWith('4142'), isTrue); // 'A''B'
+      expect(hex.endsWith('00'), isTrue);
+    });
+
     test('KRC 解码：构造合法载荷可还原', () {
       // 明文 -> zlib -> 前置 4 字节 -> 16 字节密钥 XOR -> base64
       final payload = utf8.encode('[0,100]hello');
