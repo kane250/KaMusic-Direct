@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../models/music_models.dart';
 import 'kg_config.dart';
 import 'kg_crypto.dart';
+import 'kg_signer.dart';
 import 'kg_transport.dart';
 
 /// 单端点描述。
@@ -30,6 +31,10 @@ class KgEndpoints {
   static const lyricDownload = KgEndpoint(KgConfig.hostLyrics, '/download');
   static const rankList = KgEndpoint(KgConfig.hostGateway, '/ocean/v6/rank/list');
   static const rankAudio = KgEndpoint(KgConfig.hostGateway, '/openapi/kmr/v2/rank/audio');
+  static const privilegeLite =
+      KgEndpoint(KgConfig.hostGateway, '/v2/get_res_privilege/lite', router: 'media.store.kugou.com');
+  static const playUrlV5 =
+      KgEndpoint(KgConfig.hostGateway, '/v5/url', router: 'trackercdn.kugou.com');
   static const albumSongs =
       KgEndpoint(KgConfig.hostGateway, '/v1/album_audio/lite', router: 'openapi.kugou.com');
   static const artistDetail =
@@ -235,6 +240,73 @@ class KgReadApi {
     final list = data is Map ? data['songs'] ?? data['info'] ?? data['list'] : data;
     if (list is! List) return const [];
     return parseKmrSongs(list);
+  }
+
+  /// 音质权限（匿名可用）。
+  Future<Map<String, dynamic>> privilegeLite(String hash, {String albumId = '0'}) =>
+      _post(KgEndpoints.privilegeLite, {
+        'appid': '${KgConfig.appidLite}',
+        'area_code': 1,
+        'behavior': 'play',
+        'clientver': '${KgConfig.clientverLite}',
+        'need_hash_offset': 1,
+        'relate': 1,
+        'support_verify': 1,
+        'resource': [
+          {'type': 0, 'page_id': 0, 'hash': hash, 'album_id': albumId},
+        ],
+        'qualities': const [
+          '128', '320', 'flac', 'hires', 'viper_atmos', 'viper_tape',
+          'viper_clear', 'super', 'multitrack',
+        ],
+      });
+
+  /// 取播放地址（V5 签名）。匿名通常返回 20028「需要验证」，登录后可用。
+  Future<Map<String, dynamic>> playUrlV5(
+    String hash, {
+    String quality = '320',
+    String albumId = '0',
+    String albumAudioId = '0',
+  }) async {
+    final key = KgSigner.signV5(
+      hash: hash.toLowerCase(),
+      salt: KgConfig.saltV5,
+      appid: identity.appid,
+      mid: identity.mid,
+      userid: identity.userid,
+    );
+    final req = KgRequestBuilder.build(
+      baseUrl: KgEndpoints.playUrlV5.host,
+      path: KgEndpoints.playUrlV5.path,
+      identity: identity,
+      router: KgEndpoints.playUrlV5.router,
+      params: {
+        'album_id': albumId,
+        'area_code': '1',
+        'hash': hash.toLowerCase(),
+        'ssa_flag': 'is_fromtrack',
+        'version': '11430',
+        'page_id': '967177915',
+        'quality': quality,
+        'album_audio_id': albumAudioId,
+        'behavior': 'play',
+        'pid': '411',
+        'cmd': '26',
+        'pidversion': '3001',
+        'IsFreePart': '0',
+        'ppage_id': '356753938,823673182,967485191',
+        'cdnBackup': '1',
+        'module': '',
+        'clientver': '11430',
+        'key': key,
+      },
+    );
+    final res = await _client
+        .get(req.uri, headers: req.headers)
+        .timeout(KgConfig.requestTimeout);
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is! Map<String, dynamic>) throw StateError('v5/url 响应异常');
+    return json;
   }
 
   /// 专辑曲目。
