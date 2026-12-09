@@ -31,7 +31,11 @@ http.Response _json(Object body) => http.Response(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({
+        // 本文件断言中间服务器交互（/playlist/tracks/add 等 mock），
+        // 直连开关默认开启会绕过 mock 打真实网络，这里显式关闭。
+        'settings.kg_direct_enabled': false,
+      }));
 
   testWidgets('收藏提交等待期间立即显示实心红心，禁止重复提交', (tester) async {
     final response = Completer<http.Response>();
@@ -168,6 +172,7 @@ void main() {
     final staleList = Completer<http.Response>();
     final staleListStarted = Completer<void>();
     final staleAddition = Completer<http.Response>();
+    final staleAdditionStarted = Completer<void>();
     final newProfile = Completer<http.Response>();
     final newProfileStarted = Completer<void>();
     var additionRequests = 0;
@@ -201,6 +206,9 @@ void main() {
           case '/playlist/tracks/add':
             expect(oldAccount, isTrue);
             additionRequests++;
+            if (!staleAdditionStarted.isCompleted) {
+              staleAdditionStarted.complete();
+            }
             return staleAddition.future;
           default:
             fail('Unexpected API request: ${request.url.path}');
@@ -218,6 +226,9 @@ void main() {
     final refreshing = auth.refreshProfile();
     await staleListStarted.future;
     final adding = auth.toggleLike(_song);
+    // 直连开关检查在 MusicApi 里是异步的，add 请求因此比旧版本晚一个
+    // microtask；显式等到请求真正发出（带旧 token）再切换账号。
+    await staleAdditionStarted.future;
     expect(auth.isLiked(_song), isTrue);
     final switching = auth.loginWithSession(
       const LoginSession(token: 'new-token', userId: '2', t1: 'new-t1'),
