@@ -51,7 +51,7 @@ class KgEndpoints {
   static const addList = KgEndpoint(
       KgConfig.hostGateway, '/v5/add_list',
       router: 'cloudlist.service.kugou.com');
-  static const deleteList = KgEndpoint('https://mcloudservice.kugou.com', '/v2/delete_list',
+  static const deleteList = KgEndpoint(KgConfig.hostGateway, '/v2/delete_list',
       router: 'cloudlist.service.kugou.com');
   static const listAllFile = KgEndpoint(KgConfig.hostGateway, '/v4/get_list_all_file');
   static const userPlaylists = KgEndpoint(KgConfig.hostGateway, '/v7/get_all_list');
@@ -504,39 +504,40 @@ class KgReadApi {
     );
   }
 
-  /// 删除/取消收藏歌单（需登录）。请求体是歌单 AES 包装的二进制。
+  /// 删除/取消收藏歌单（需登录）。
+  ///
+  /// 请求体是歌单 AES 包装的 Base64（text/plain），gateway 链路必须带
+  /// Default 签名，否则返回 20006 参数错误（实测）。
   Future<Map<String, dynamic>> deletePlaylist(String listId) async {
-    final (cipherB64, aesKey) = KgCrypto.playlistAesEncrypt(
-        jsonEncode({'listid': int.tryParse(listId) ?? listId, 'total_ver': 0, 'type': 1}));
+    final (cipherB64, aesKey) = KgCrypto.playlistAesEncrypt(jsonEncode(
+        {'listid': int.tryParse(listId) ?? listId, 'total_ver': 0, 'type': 1}));
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final loginKey = KgCrypto.md5Hex(
         '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
     final p = KgCrypto.rsaPkcs1Hex(
       n: BigInt.parse(KgLoginKeys.rsaN, radix: 16),
       e: KgLoginKeys.rsaE,
-      data: jsonEncode({'aes': aesKey, 'uid': identity.userid, 'token': identity.token}),
+      data: jsonEncode(
+          {'aes': aesKey, 'uid': identity.userid, 'token': identity.token}),
     ).toUpperCase();
-    final uri =
-        Uri.parse('${KgEndpoints.deleteList.host}${KgEndpoints.deleteList.path}')
-            .replace(queryParameters: {
-      'clienttime': '$now',
-      'key': loginKey,
-      'last_area': 'gztx',
-      'clientver': '${identity.clientver}',
-      'appid': '${identity.appid}',
-      'last_time': '$now',
-      'p': p,
-    });
-    final res = await _client.post(
-      uri,
-      headers: {
-        'User-Agent': KgConfig.uaLite,
-        'Content-Type': 'text/plain',
-        'x-router': KgEndpoints.deleteList.router,
-        ...KgConfig.riskHeaders,
+    final req = KgRequestBuilder.build(
+      baseUrl: KgConfig.hostGateway,
+      path: KgEndpoints.deleteList.path,
+      identity: identity,
+      router: KgEndpoints.deleteList.router,
+      params: {
+        'clienttime': '$now',
+        'last_area': 'gztx',
+        'last_time': '$now',
+        'key': loginKey,
+        'p': p,
       },
       body: cipherB64,
-    ).timeout(KgConfig.requestTimeout);
+      extraHeaders: const {'Content-Type': 'text/plain'},
+    );
+    final res = await _client
+        .post(req.uri, headers: req.headers, body: req.body)
+        .timeout(KgConfig.requestTimeout);
     if (res.statusCode != 200) {
       throw StateError('HTTP ${res.statusCode} ${KgEndpoints.deleteList.path}');
     }
@@ -544,6 +545,7 @@ class KgReadApi {
     try {
       plain = KgCrypto.playlistAesDecrypt(res.bodyBytes, aesKey);
     } catch (_) {
+      // 部分网关会返回 {"data":"<Base64 密文>"} 外壳。
       final json = jsonDecode(utf8.decode(res.bodyBytes));
       final encrypted = json is Map ? json['data'] : null;
       if (encrypted is! String || encrypted.isEmpty) rethrow;
