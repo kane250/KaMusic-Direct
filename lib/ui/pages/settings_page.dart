@@ -11,6 +11,7 @@ import '../../controllers/player_controller.dart';
 import '../../controllers/theme_controller.dart';
 import '../../controllers/local_music_controller.dart';
 import '../../services/app_update_service.dart';
+import '../../core/kg/kg_direct_client.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
 import '../../services/search_ui_settings.dart';
@@ -320,6 +321,8 @@ class SettingsPage extends StatelessWidget {
                       value: player.smartQualityEnabled,
                       onChanged: player.setSmartQualityEnabled,
                     ),
+                    _SettingsDivider(),
+                    const _KgDirectSwitchTile(),
                     _SettingsDivider(),
                     _SettingsSwitchTile(
                       icon: Icons.network_check_rounded,
@@ -1020,6 +1023,41 @@ class _SettingsTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 直连通道开关（实验）：关闭时全部走中间服务器。
+class _KgDirectSwitchTile extends StatefulWidget {
+  const _KgDirectSwitchTile();
+
+  @override
+  State<_KgDirectSwitchTile> createState() => _KgDirectSwitchTileState();
+}
+
+class _KgDirectSwitchTileState extends State<_KgDirectSwitchTile> {
+  bool? _value;
+
+  @override
+  void initState() {
+    super.initState();
+    KgDirectClient.instance.isEnabled().then((v) {
+      if (mounted) setState(() => _value = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsSwitchTile(
+      icon: Icons.settings_ethernet_rounded,
+      iconColor: Theme.of(context).colorScheme.primary,
+      title: '直连酷狗（实验）',
+      subtitle: '直接连接官方服务器；失败自动回退中间服务器',
+      value: _value ?? false,
+      onChanged: (v) async {
+        await KgDirectClient.instance.setEnabled(v);
+        if (mounted) setState(() => _value = v);
+      },
     );
   }
 }

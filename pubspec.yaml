@@ -1,7 +1,7 @@
 name: kamusic
 description: "the best music application"
 publish_to: 'none'
-version: 1.6.0+10600
+version: 1.7.0+10700
 
 environment:
   sdk: ^3.11.5

@@ -7,8 +7,9 @@ import 'kg_crypto.dart';
 
 /// 设备身份（S2）。对齐参照实现：mid = 十进制(MD5(guid))，uuid = MD5(dfid+mid)。
 class KgDevice {
-  const KgDevice({required this.mid, required this.uuid, required this.dfid});
+  const KgDevice({required this.mid, required this.uuid, required this.dfid, this.guid = ''});
 
+  final String guid;
   final String mid;
   final String uuid;
   final String dfid;
@@ -16,7 +17,7 @@ class KgDevice {
   /// 未注册设备：dfid 为 "-"，uuid 仍按公式计算。
   factory KgDevice.fromGuid(String guid, {String dfid = '-'}) {
     final mid = midFromGuid(guid);
-    return KgDevice(mid: mid, uuid: uuidFrom(dfid: dfid, mid: mid), dfid: dfid);
+    return KgDevice(guid: guid, mid: mid, uuid: uuidFrom(dfid: dfid, mid: mid), dfid: dfid);
   }
 
   static String midFromGuid(String guid) {
@@ -29,7 +30,7 @@ class KgDevice {
       KgCrypto.md5Hex('$dfid$mid');
 
   KgDevice withDfid(String newDfid) =>
-      KgDevice(mid: mid, uuid: uuidFrom(dfid: newDfid, mid: mid), dfid: newDfid);
+      KgDevice(guid: guid, mid: mid, uuid: uuidFrom(dfid: newDfid, mid: mid), dfid: newDfid);
 
   Map<String, dynamic> toJson() => {'mid': mid, 'uuid': uuid, 'dfid': dfid};
 
@@ -63,7 +64,7 @@ class KgDeviceStore {
     final uuid = KgDevice.uuidFrom(dfid: dfid, mid: mid);
     await prefs.setString(_keyMid, mid);
     await prefs.setString(_keyUuid, uuid);
-    return KgDevice(mid: mid, uuid: uuid, dfid: dfid);
+    return KgDevice(guid: guid, mid: mid, uuid: uuid, dfid: dfid);
   }
 
   Future<void> saveDfid(String dfid) async {

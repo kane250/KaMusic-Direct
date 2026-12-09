@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
+import '../core/kg/kg_direct_client.dart';
 import '../core/api_client.dart';
 import '../models/app_version.dart';
 import '../models/music_models.dart';
@@ -1018,6 +1019,18 @@ class MusicApi {
     AudioQuality quality = AudioQuality.standard,
     bool hashOnly = false,
   }) async {
+    // 直连取流（云盘/本地不走）；失败退回原链路。
+    if (song.source == SongSource.kugou &&
+        !song.isCloudDrive &&
+        await KgDirectClient.instance.isEnabled()) {
+      try {
+        final direct = await KgDirectClient.instance.songUrl(song, quality: quality);
+        debugPrint('[KaMusic][kg] direct url bitrate=${direct.actualBr} ${song.title}');
+        return direct;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct songUrl failed, fallback: $error');
+      }
+    }
     // `album_audio_id` 必须是数字 ID；旧缓存里可能残留用 hash 冒充的值，
     // 直接传给 `/song/url` 会让服务端解析失败、返回空地址，这种情况下
     // 省略该参数（只带 hash），避免把整首歌的解析都带坏。
@@ -1266,6 +1279,19 @@ class MusicApi {
     int page = 1,
     int pageSize = 30,
   }) async {
+    // 直连通道优先；失败自动退回中间服务器，保证可用性。
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final songs =
+            await KgDirectClient.instance.searchSongs(keywords, page: page, pageSize: pageSize);
+        if (songs.isNotEmpty) {
+          debugPrint('[KaMusic][kg] direct search ok n=${songs.length}');
+          return songs;
+        }
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct search failed, fallback: $error');
+      }
+    }
     final raw = await _client.get('/search', {
       'keywords': keywords,
       'page': page,
