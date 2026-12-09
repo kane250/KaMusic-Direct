@@ -74,6 +74,20 @@ class KgCrypto {
     }
   }
 
+
+  /// 指定 key/iv 的 AES-CBC（key 为 32 字符、iv 为 16 字符的字符串），输出小写 Hex。
+  static String aesCbcHexExplicit(String key, String iv, String data) =>
+      _hex(_cbc(utf8.encode(key), utf8.encode(iv), utf8.encode(data)));
+
+  static String aesCbcDecryptExplicit(String key, String iv, String hexData) =>
+      utf8.decode(_cbc(utf8.encode(key), utf8.encode(iv), _bytes(hexData), encrypt: false));
+
+  /// 随机 key 的 AES-256（登录 params 用），返回 (密文小写Hex, 明文key)。
+  static (String, String) aes256CbcHexRandom(String data) {
+    final key = randomKey(16);
+    return (aes256CbcHex(key, data), key);
+  }
+
   /// 随机小写字母数字串。
   static String randomKey(int length) {
     const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';

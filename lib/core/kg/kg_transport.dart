@@ -45,8 +45,8 @@ class KgRequestBuilder {
     String salt = KgConfig.saltLite,
     int? clientTimeMs,
   }) {
+    // 与参照实现一致：调用方显式传入的参数优先，身份参数只做兜底补齐。
     final query = <String, String>{
-      ...params,
       'appid': '${identity.appid}',
       'clientver': '${identity.clientver}',
       'dfid': identity.dfid,
@@ -54,6 +54,7 @@ class KgRequestBuilder {
       'uuid': identity.uuid,
       'userid': identity.userid,
       'clienttime': '${clientTimeMs ?? DateTime.now().millisecondsSinceEpoch}',
+      ...params,
     };
     if (identity.token.isNotEmpty) query['token'] = identity.token;
     // 签名覆盖除 signature 自身的全部参数；body 参与摘要。
