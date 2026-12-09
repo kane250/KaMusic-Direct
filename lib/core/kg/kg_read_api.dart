@@ -34,6 +34,11 @@ class KgEndpoints {
   static const rankAudio = KgEndpoint(KgConfig.hostGateway, '/openapi/kmr/v2/rank/audio');
   static const vipDetail = KgEndpoint('https://kugouvip.kugou.com', '/v1/get_union_vip');
   static const userInfo = KgEndpoint(KgConfig.hostGateway, '/v3/get_my_info');
+  static const dailyRecommend =
+      KgEndpoint(KgConfig.hostGateway, '/everyday_song_recommend');
+  static const personalRecommend = KgEndpoint(
+      KgConfig.hostGateway, '/v2/personal_recommend',
+      router: 'persnfm.service.kugou.com');
   static const listAllFile = KgEndpoint(KgConfig.hostGateway, '/v4/get_list_all_file');
   static const userPlaylists = KgEndpoint(KgConfig.hostGateway, '/v7/get_all_list');
   static const claimDailyVip = KgEndpoint(
@@ -275,6 +280,53 @@ class KgReadApi {
       },
       query: {'plat': '1', 'clienttime': '$now'},
     );
+  }
+
+  /// 每日推荐（需登录，返回当日个性化曲目）。
+  Future<Map<String, dynamic>> dailyRecommend() => _postWithRouter(
+        KgEndpoints.dailyRecommend,
+        'everydayrec.service.kugou.com',
+        {'platform': 'android', 'userid': identity.userid},
+      );
+
+  /// 私人 FM / 电台推荐（需登录）。带 [hash]/[songId]/[playtime] 即为播放反馈。
+  Future<Map<String, dynamic>> personalRecommend({
+    String? hash,
+    String? songId,
+    int? playtime,
+    bool isOverplay = false,
+    int songPoolId = 0,
+  }) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final key = KgCrypto.md5Hex(
+        '${identity.appid}${KgConfig.saltLite}${identity.clientver}$now');
+    final hasFeedback = hash != null || songId != null || playtime != null;
+    return _post(KgEndpoints.personalRecommend, {
+      'appid': '${identity.appid}',
+      'clienttime': now,
+      'mid': identity.mid.isEmpty ? '-' : identity.mid,
+      'action': hasFeedback ? 'play' : 'login',
+      'recommend_source_locked': 0,
+      'song_pool_id': songPoolId,
+      'callerid': 0,
+      'm_type': 1,
+      'platform': 'android',
+      'area_code': 1,
+      'remain_songcnt': 0,
+      'clientver': '${identity.clientver}',
+      'is_overplay': isOverplay ? 1 : 0,
+      'mode': 'normal',
+      'fakem': 'ca981cfc583a4c37f28d2d49000013c16a0a',
+      'key': key,
+      if (identity.userid != '0') ...{
+        'userid': identity.userid,
+        'kguid': identity.userid,
+      },
+      if (identity.token.isNotEmpty) 'token': identity.token,
+      if (hash != null && hash.isNotEmpty) 'hash': hash,
+      if (songId != null && songId.isNotEmpty) 'songid': songId,
+      'playtime': ?playtime,
+    });
   }
 
   /// 用户歌单曲目（/v4/get_list_all_file，需登录）。

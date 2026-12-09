@@ -164,6 +164,50 @@ class KgDirectClient {
     return api.searchSongs(keyword, page: page, pageSize: pageSize);
   }
 
+  /// 每日推荐（需登录）。
+  Future<DailyRecommend> dailyRecommend() async {
+    final api = await _api();
+    final json = await api.dailyRecommend();
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    if (data == null) {
+      throw StateError('每日推荐返回异常（status=${json['status']}）');
+    }
+    final result = DailyRecommend.fromKugouDirect(data);
+    if (result.songs.isEmpty) {
+      throw StateError('每日推荐为空');
+    }
+    return result;
+  }
+
+  /// 私人 FM（需登录）。最多返回 5 首，按 hash 去重。
+  Future<List<Song>> personalFm({
+    String? hash,
+    String? songId,
+    int? playtime,
+    bool isOverplay = false,
+  }) async {
+    final api = await _api();
+    final json = await api.personalRecommend(
+      hash: hash,
+      songId: songId,
+      playtime: playtime,
+      isOverplay: isOverplay,
+    );
+    final data = (json['data'] as Map?)?.cast<String, dynamic>();
+    final list = data?['song_list'];
+    if (list is! List) return const [];
+    final songs = <Song>[];
+    final seen = <String>{};
+    for (final item in list.whereType<Map<String, dynamic>>()) {
+      final song = Song.fromDaily(item);
+      final identity = song.hash.isNotEmpty ? song.hash.toLowerCase() : song.id;
+      if (identity.isEmpty || !seen.add(identity)) continue;
+      songs.add(song);
+      if (songs.length == 5) break;
+    }
+    return songs;
+  }
+
   Future<PlayUrl> songUrl(Song song, {AudioQuality quality = AudioQuality.standard}) async {
     final api = await _api();
     debugPrint('[KaMusic][kg] resolve song=${song.title} album=${song.albumId} audio=${song.albumAudioId}');

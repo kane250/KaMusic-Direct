@@ -233,6 +233,17 @@ class MusicApi {
   }
 
   Future<DailyRecommend> dailyRecommend() async {
+    // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final recommend = await KgDirectClient.instance.dailyRecommend();
+        debugPrint('[KaMusic][kg] direct daily ok n=${recommend.songs.length}');
+        return recommend;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct daily failed: $error');
+        throw ApiException('直连获取每日推荐失败：$error');
+      }
+    }
     final json = asMap(await _client.get('/recommend/songs'));
     return DailyRecommend.fromJson(json);
   }
@@ -244,6 +255,22 @@ class MusicApi {
     int? playtime,
     bool isOverplay = false,
   }) async {
+    // 酷狗已切为仅直连：不再回退中间服务器，失败直接报错。
+    if (await KgDirectClient.instance.isEnabled()) {
+      try {
+        final songs = await KgDirectClient.instance.personalFm(
+          hash: hash,
+          songId: songId,
+          playtime: playtime,
+          isOverplay: isOverplay,
+        );
+        debugPrint('[KaMusic][kg] direct fm ok n=${songs.length}');
+        return songs;
+      } catch (error) {
+        debugPrint('[KaMusic][kg] direct fm failed: $error');
+        throw ApiException('直连获取私人FM失败：$error');
+      }
+    }
     final hasPlaybackFeedback =
         hash != null || songId != null || playtime != null;
     final raw = await _client.get('/personal/fm', {

@@ -1,6 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:kamusic/core/kg/kg_read_api.dart';
 import 'package:kamusic/core/kg/kg_transport.dart';
+import 'package:kamusic/models/music_models.dart';
 
 void main() {
   test('搜索映射：取 OriSongName、跳过无 FileHash 条目', () {
@@ -100,5 +105,86 @@ void main() {
   test('非预期结构返回空列表', () {
     expect(KgReadApi.parseSearchSongs({'data': null}), isEmpty);
     expect(KgReadApi.parseSearchSongs(const {}), isEmpty);
+  });
+
+  test('私人FM：反馈参数进 body，song_list 可映射', () async {
+    Map<String, dynamic>? captured;
+    final client = MockClient((req) async {
+      captured = jsonDecode(req.body) as Map<String, dynamic>;
+      expect(req.url.path, '/v2/personal_recommend');
+      expect(req.headers['x-router'], 'persnfm.service.kugou.com');
+      return http.Response(
+        jsonEncode({
+          'status': 1,
+          'data': {
+            'song_list': [
+              {
+                'songname': '我期待的不是雪',
+                'author_name': '范茹',
+                'hash': '357639FF571B2950AEFEC5A281E32534',
+                'mixsongid': '594096124',
+                'album_id': '82889415',
+                'time_length': 166,
+              },
+            ],
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final api = KgReadApi(
+      identity: const KgIdentity(mid: 'mid1', userid: '123', token: 'tk'),
+      client: client,
+    );
+    final json = await api.personalRecommend(hash: 'H1', songId: '99', playtime: 7);
+    expect(captured, isNotNull);
+    expect(captured!['action'], 'play');
+    expect(captured!['platform'], 'android');
+    expect(captured!['userid'], '123');
+    expect(captured!['token'], 'tk');
+    expect(captured!['hash'], 'H1');
+    expect(captured!['songid'], '99');
+    expect(captured!['playtime'], 7);
+    expect((captured!['key'] as String).length, 32);
+    final songs = (json['data']['song_list'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map(Song.fromDaily)
+        .toList();
+    expect(songs.single.title, '我期待的不是雪');
+    expect(songs.single.albumAudioId, '594096124');
+    expect(songs.single.duration, const Duration(seconds: 166));
+  });
+
+  test('每日推荐映射：日期格式化、hash/album_audio_id 与时长', () {
+    final rec = DailyRecommend.fromKugouDirect({
+      'creation_date': '20261209',
+      'sub_title': '',
+      'cover_img_url': 'http://imge.kugou.com/commendpic/a.jpg',
+      'song_list': [
+        {
+          'songname': '有太多人',
+          'author_name': '高进',
+          'hash': 'CD6B00D250F76A48173892D4DBE8227E',
+          'hash_128': 'CD6B00D250F76A48173892D4DBE8227E',
+          'album_audio_id': '66065957',
+          'album_id': '2713564',
+          'album_name': '有太多人',
+          'mixsongid': '66065957',
+          'time_length': 293,
+          'sizable_cover': 'http://imge.kugou.com/stdmusic/{size}/b.jpg',
+        },
+        {'songname': '无 hash 条目', 'author_name': '某人'},
+      ],
+    });
+    expect(rec.title, '每日推荐 2026-12-09');
+    expect(rec.songs.length, 1);
+    expect(rec.songs.single.title, '有太多人');
+    expect(rec.songs.single.artist, '高进');
+    expect(rec.songs.single.hash, 'CD6B00D250F76A48173892D4DBE8227E');
+    expect(rec.songs.single.albumAudioId, '66065957');
+    expect(rec.songs.single.albumId, '2713564');
+    expect(rec.songs.single.duration, const Duration(seconds: 293));
+    expect(rec.songs.single.coverUrl, contains('/480/'));
   });
 }

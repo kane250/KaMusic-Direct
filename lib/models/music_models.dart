@@ -1446,6 +1446,27 @@ class DailyRecommend {
     );
   }
 
+  /// 酷狗直连 `/everyday_song_recommend` 的 `data` 节点。
+  ///
+  /// 字段与中间服务器版本一致，但 `creation_date` 是 `20261209` 这种纯数字，
+  /// 这里统一格式化成 `2026-12-09` 再展示。
+  factory DailyRecommend.fromKugouDirect(Map<String, dynamic> data) {
+    final rawDate = asString(data['creation_date']) ?? '';
+    final date = rawDate.length == 8
+        ? '${rawDate.substring(0, 4)}-${rawDate.substring(4, 6)}-${rawDate.substring(6)}'
+        : rawDate;
+    return DailyRecommend(
+      title: date.isEmpty ? '每日推荐' : '每日推荐 $date',
+      subtitle: asString(data['sub_title']),
+      coverUrl: normalizeImageUrl(asString(data['cover_img_url'])),
+      songs: asList(data['song_list'])
+          .whereType<Map<String, dynamic>>()
+          .map(Song.fromDaily)
+          .where((song) => song.hash.isNotEmpty)
+          .toList(),
+    );
+  }
+
   Map<String, dynamic> toCache() => {
         'title': title,
         'subtitle': subtitle,
