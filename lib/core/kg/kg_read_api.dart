@@ -31,6 +31,7 @@ class KgEndpoints {
   static const lyricDownload = KgEndpoint(KgConfig.hostLyrics, '/download');
   static const rankList = KgEndpoint(KgConfig.hostGateway, '/ocean/v6/rank/list');
   static const rankAudio = KgEndpoint(KgConfig.hostGateway, '/openapi/kmr/v2/rank/audio');
+  static const playUrlV6 = KgEndpoint('http://tracker.kugou.com', '/v6/priv_url');
   static const privilegeLite =
       KgEndpoint(KgConfig.hostGateway, '/v2/get_res_privilege/lite', router: 'media.store.kugou.com');
   static const playUrlV5 =
@@ -240,6 +241,57 @@ class KgReadApi {
     final list = data is Map ? data['songs'] ?? data['info'] ?? data['list'] : data;
     if (list is! List) return const [];
     return parseKmrSongs(list);
+  }
+
+  /// 取播放地址（v6，Default 签名；V5 签名接口不通时的备选）。
+  Future<Map<String, dynamic>> playUrlV6(
+    String hash, {
+    String albumAudioId = '',
+    String token = '',
+    String vipToken = '',
+    int vipType = 0,
+    String userId = '0',
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final trackerKey = KgSigner.signV5(
+      hash: hash,
+      salt: KgConfig.saltV5,
+      appid: identity.appid,
+      mid: identity.mid,
+      userid: userId,
+    );
+    return _post(KgEndpoints.playUrlV6, {
+      'area_code': '1',
+      'behavior': 'play',
+      // 概念版匿名只认这三档；带 hires/super 会被判 invalid quality。
+      'qualities': const ['128', '320', 'flac'],
+      'resource': {
+        'album_audio_id': albumAudioId,
+        'collect_list_id': '3',
+        'collect_time': now,
+        'hash': hash,
+        'id': 0,
+        'page_id': 1,
+        'type': 'audio',
+      },
+      'token': token,
+      'tracker_param': {
+        'all_m': 1,
+        'auth': '',
+        'is_free_part': 0,
+        'key': trackerKey,
+        'module_id': 0,
+        'need_climax': 1,
+        'need_xcdn': 1,
+        'open_time': '',
+        'pid': '411',
+        'pidversion': '3001',
+        'priv_vip_type': '6',
+        'viptoken': vipToken,
+      },
+      'userid': userId,
+      'vip': vipType,
+    });
   }
 
   /// 音质权限（匿名可用）。
