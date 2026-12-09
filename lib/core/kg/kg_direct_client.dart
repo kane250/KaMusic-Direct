@@ -64,6 +64,33 @@ class KgDirectClient {
     );
   }
 
+  /// 发送短信验证码（直连）。
+  Future<void> sendCode(String mobile) async {
+    await _warmUp();
+    final d = _device!;
+    final req = KgLoginBuilder.sendCode(
+      mobile,
+      KgIdentity(dfid: d.dfid, mid: d.mid, uuid: d.uuid),
+    );
+    final res = await _http.post(req.uri, headers: req.headers, body: req.body);
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is Map && json['status'] != 1) {
+      throw StateError('${json['error'] ?? json['errmsg'] ?? '发送失败'}');
+    }
+  }
+
+  /// 清空直连会话（退出登录）。
+  Future<void> clearSession() async {
+    await _sessionStore.clear();
+    _session = const KgSession();
+  }
+
+  /// 读取当前直连会话（启动恢复用）。
+  Future<KgSession> currentSession() async {
+    await _warmUp();
+    return _session;
+  }
+
   Future<KgSession> loginByCode(String mobile, String code) async {
     await _warmUp();
     final d = _device!;

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
 import '../core/api_client.dart';
+import '../core/kg/kg_direct_client.dart';
 import '../models/music_models.dart';
 import '../services/cache_service.dart';
 import '../services/music_api.dart';
@@ -307,6 +308,23 @@ class AuthController extends ChangeNotifier {
 
   Future<void> restore() async {
     try {
+      // 直连会话优先：直连登录拿到的 token/t1 与中间服务器不是同一套，
+      // 用旧逻辑刷新会被覆盖，因此直连登录态直接恢复、跳过服务端刷新。
+      if (await KgDirectClient.instance.isEnabled()) {
+        final kg = await KgDirectClient.instance.currentSession();
+        if (kg.isLoggedIn) {
+          final direct = LoginSession(
+            userId: kg.userid,
+            token: kg.token,
+            t1: kg.t1,
+            nickname: kg.nickname.isEmpty ? null : kg.nickname,
+          );
+          session = direct;
+          _api.setSession(direct);
+          notifyListeners();
+          return;
+        }
+      }
       final prefs = await SharedPreferences.getInstance();
       final storedUserId = prefs.getString(_userIdKey);
       final restored = LoginSession(
@@ -421,7 +439,13 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> sendCode(String mobile) async {
-    await _run(() => _api.sendLoginCode(mobile));
+    await _run(() async {
+      if (await KgDirectClient.instance.isEnabled()) {
+        await KgDirectClient.instance.sendCode(mobile);
+        return;
+      }
+      await _api.sendLoginCode(mobile);
+    });
   }
 
   Future<void> loginWithSession(LoginSession session) async {
@@ -486,6 +510,29 @@ class AuthController extends ChangeNotifier {
   }) async {
     PhoneLoginResult? result;
     await _run(() async {
+      // 直连通道开启时走官方登录，失败再退回中间服务器。
+      if (await KgDirectClient.instance.isEnabled()) {
+        try {
+          final kg = await KgDirectClient.instance.loginByCode(mobile, code);
+          final nextSession = LoginSession(
+            userId: kg.userid,
+            token: kg.token,
+            t1: kg.t1,
+            nickname: kg.nickname.isEmpty ? null : kg.nickname,
+          );
+          _setLoginSession(nextSession);
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove(_likedHashesKey);
+          await prefs.setString(_tokenKey, nextSession.token ?? '');
+          await prefs.setString(_t1Key, nextSession.t1 ?? '');
+          await prefs.setString(_sessionIdKey, '');
+          await prefs.setString(_userIdKey, nextSession.userId ?? '');
+          result = PhoneLoginResult.success(nextSession);
+          return;
+        } catch (error) {
+          // 直连登录失败（验证码过期/风控）时继续走原链路。
+        }
+      }
       _api.setSession(null);
       result = await _api.loginWithPhone(
         mobile: mobile,
@@ -573,6 +620,7 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await KgDirectClient.instance.clearSession();
     await _run(() async {
       try {
         await _api.logout();
