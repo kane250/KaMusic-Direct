@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -322,6 +324,14 @@ class AuthController extends ChangeNotifier {
           session = direct;
           _api.setSession(direct);
           notifyListeners();
+          // 直连会话恢复后主动拉一次歌单（走 MusicApi 的直连分支）；
+          // 不依赖 refreshProfile，避免其中的 legacy VIP 请求先失败中断。
+          unawaited(() async {
+            try {
+              await _refreshPlaylistSummaries(_likeSessionGeneration);
+              notifyListeners();
+            } catch (_) {}
+          }());
           // 后台补一次中间服务器刷新，只为续期 session_id（回退链路要用）；
           // 失败不影响直连登录态。
           final prefs = await SharedPreferences.getInstance();

@@ -134,13 +134,22 @@ class KgDirectClient {
       for (final item in raw)
         PlaylistSummary(
           id: '${item['listid'] ?? item['list_id'] ?? item['id'] ?? ''}',
-          title: '${item['listname'] ?? item['name'] ?? ''}',
-          subtitle: '${item['list_create_username'] ?? item['nickname'] ?? ''}',
+          title: '${item['name'] ?? item['listname'] ?? ''}',
+          subtitle: '${item['list_create_username'] ?? ''}',
           coverUrl: '${item['pic'] ?? item['cover'] ?? ''}'.isEmpty
               ? null
               : '${item['pic'] ?? item['cover']}',
-          songCount: (item['songcount'] as num?)?.toInt() ?? 0,
-          isDefault: item['is_default'] == 1 ? 1 : null,
+          songCount: (item['count'] as num?)?.toInt() ?? 0,
+          isDefault: (item['is_def'] as num?)?.toInt(),
+          creatorUserId: '${item['list_create_userid'] ?? ''}'.isEmpty
+              ? null
+              : '${item['list_create_userid']}',
+          currentUserId: _session.userid,
+          sourceGlobalId: '${item['global_collection_id'] ?? ''}'.isEmpty
+              ? null
+              : '${item['global_collection_id']}',
+          sourceListId: '${item['listid'] ?? ''}',
+          type: (item['type'] as num?)?.toInt(),
         ),
     ];
   }
