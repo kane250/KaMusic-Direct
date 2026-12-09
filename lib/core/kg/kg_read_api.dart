@@ -1124,6 +1124,79 @@ class KgReadApi {
     return parseStreamUrl(json);
   }
 
+  /// 按用户选择的音质挑直链：精确档优先，其次就近降档，最后才向上兜底。
+  ///
+  /// v6 一次返回 128/320/flac 三条候选，但**只有账号有权益的那档才带直链**
+  /// （无权益的条目仍是完整元数据、url 为空）。因此档位不能靠请求参数约束，
+  /// 只能拿到候选后按 [quality] 挑。
+  static ({String url, int bitrate})? parseStreamUrlForQuality(
+    Map<String, dynamic> json,
+    AudioQuality quality,
+  ) {
+    final data = json['data'];
+    if (data is! List) return null;
+    final wanted = quality.index;
+    final pool = <({int rank, String url, int bitrate})>[];
+    for (final item in data.whereType<Map>()) {
+      final url = _streamUrlOf(item);
+      if (url.isEmpty) continue;
+      final info = item['info'];
+      final bitrate = info is Map
+          ? (info['bitrate'] as num?)?.toInt() ?? 0
+          : (item['bitrate'] as num?)?.toInt() ?? 0;
+      pool.add((rank: _streamRankOf(item), url: url, bitrate: bitrate));
+    }
+    if (pool.isEmpty) return null;
+    pool.sort((a, b) {
+      final da = a.rank - wanted;
+      final db = b.rank - wanted;
+      // 0=精确档, 1=低于目标(降档), 2=高于目标(升档)
+      int bucket(int d) => d == 0 ? 0 : (d < 0 ? 1 : 2);
+      final ba = bucket(da);
+      final bb = bucket(db);
+      if (ba != bb) return ba.compareTo(bb);
+      if (da != db) return da.abs().compareTo(db.abs());
+      return b.bitrate.compareTo(a.bitrate);
+    });
+    final best = pool.first;
+    return (url: best.url, bitrate: best.bitrate);
+  }
+
+  /// 单条候选的直链：`url` 可能是字符串或数组，取不到时回落到 `info.tracker_url`。
+  static String _streamUrlOf(Map item) {
+    final direct = item['url'];
+    if (direct is String && direct.isNotEmpty) return direct;
+    if (direct is List && direct.isNotEmpty) {
+      final first = '${direct.first}';
+      if (first.isNotEmpty) return first;
+    }
+    final info = item['info'];
+    final trackers = info is Map ? info['tracker_url'] : null;
+    if (trackers is String && trackers.isNotEmpty) return trackers;
+    if (trackers is List && trackers.isNotEmpty) return '${trackers.first}';
+    return '';
+  }
+
+  /// 候选档位：standard=0 / high=1 / lossless=2，优先读 `quality` 字段。
+  static int _streamRankOf(Map item) {
+    final q = '${item['quality'] ?? ''}'.toLowerCase();
+    if (q == 'flac') return 2;
+    if (q == '320') return 1;
+    if (q == '128') return 0;
+    final info = item['info'];
+    if (info is Map) {
+      if ('${info['extname'] ?? ''}'.toLowerCase() == 'flac') return 2;
+      final br = (info['bitrate'] as num?)?.toInt() ?? 0;
+      if (br >= 900) return 2;
+      if (br >= 300) return 1;
+      return 0;
+    }
+    final topBr = (item['bitrate'] as num?)?.toInt() ?? 0;
+    if (topBr >= 900) return 2;
+    if (topBr >= 300) return 1;
+    return 0;
+  }
+
   /// 从 v6 响应中挑出最佳直链（纯函数，便于单测）。
   static ({String url, int bitrate})? parseStreamUrl(Map<String, dynamic> json) {
     final data = json['data'];

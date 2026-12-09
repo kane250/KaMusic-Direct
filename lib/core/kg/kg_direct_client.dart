@@ -913,24 +913,33 @@ class KgDirectClient {
     final audio = await _resolveAudio(api, song);
     debugPrint('[KaMusic][kg] picked hash=${audio.hash} audioId=${audio.albumAudioId}');
     final hash = audio.hash;
-    var resolved = await api.streamUrl(
-      hash,
-      albumAudioId: audio.albumAudioId,
-      token: _session.token,
-      vipToken: _session.vipToken,
-      vipType: _session.vipType,
-      userId: _session.userid,
+    // 一次拿到三档候选，再按用户选的音质挑：只有账号有权益的那档才带直链，
+    // 所以「选标准却给 FLAC」「选无损却给 128」都靠这里兜。
+    var resolved = KgReadApi.parseStreamUrlForQuality(
+      await api.playUrlV6(
+        hash,
+        albumAudioId: audio.albumAudioId,
+        token: _session.token,
+        vipToken: _session.vipToken,
+        vipType: _session.vipType,
+        userId: _session.userid,
+      ),
+      quality,
     );
     // 带登录态取不到时按匿名重试一次：免费曲匿名可取，
     // 失效 token 会被判为未验证，连免费曲也拿不到。
     if ((resolved == null || resolved.url.isEmpty) && _session.token.isNotEmpty) {
       debugPrint('[KaMusic][kg] retry anonymous');
-      resolved = await api.streamUrl(hash, albumAudioId: audio.albumAudioId);
+      resolved = KgReadApi.parseStreamUrlForQuality(
+        await api.playUrlV6(hash, albumAudioId: audio.albumAudioId),
+        quality,
+      );
     }
     if (resolved == null || resolved.url.isEmpty) {
       debugPrint('[KaMusic][kg] stream null userid=${_session.userid} token=${_session.token.isNotEmpty}');
       throw StateError('直连未返回播放地址');
     }
+    debugPrint('[KaMusic][kg] quality ask=${quality.badge} got=${resolved.bitrate}');
     return PlayUrl(
       url: resolved.url,
       hash: hash,

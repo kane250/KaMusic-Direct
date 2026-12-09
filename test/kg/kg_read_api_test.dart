@@ -102,6 +102,88 @@ void main() {
     expect(KgReadApi.parseStreamUrl(const {}), isNull);
   });
 
+  test('按音质挑直链：有权益时各档取各自的，不越档', () {
+    final json = {
+      'data': [
+        {
+          'quality': '128',
+          'url': '',
+          'info': {'bitrate': 128, 'extname': 'mp3', 'tracker_url': ['http://a/128.mp3']},
+        },
+        {
+          'quality': '320',
+          'url': 'http://a/320.mp3',
+          'info': {'bitrate': 320, 'extname': 'mp3'},
+        },
+        {
+          'quality': 'flac',
+          'url': 'http://a/flac.flac',
+          'info': {'bitrate': 941, 'extname': 'flac'},
+        },
+      ],
+    };
+    expect(KgReadApi.parseStreamUrlForQuality(json, AudioQuality.standard)!.bitrate, 128);
+    expect(KgReadApi.parseStreamUrlForQuality(json, AudioQuality.high)!.url, 'http://a/320.mp3');
+    expect(
+      KgReadApi.parseStreamUrlForQuality(json, AudioQuality.lossless)!.url,
+      'http://a/flac.flac',
+    );
+  });
+
+  test('按音质挑直链：目标档无直链时降档，不向上串档', () {
+    // 只有 128 带直链，正是账号无 VIP 时的真实形态（320/flac 只有元数据）。
+    final json = {
+      'data': [
+        {
+          'quality': '128',
+          'url': '',
+          'info': {'bitrate': 128, 'extname': 'mp3', 'tracker_url': ['http://a/128.mp3']},
+        },
+        {
+          'quality': '320',
+          'url': '',
+          'info': {'bitrate': 320, 'extname': 'mp3', 'tracker_url': <String>[]},
+        },
+        {
+          'quality': 'flac',
+          'url': '',
+          'info': {'bitrate': 941, 'extname': 'flac', 'tracker_url': <String>[]},
+        },
+      ],
+    };
+    final r = KgReadApi.parseStreamUrlForQuality(json, AudioQuality.lossless);
+    expect(r!.url, 'http://a/128.mp3');
+    expect(r.bitrate, 128);
+  });
+
+  test('按音质挑直链：目标档完全没有时才向上兜底', () {
+    final json = {
+      'data': [
+        {
+          'quality': '320',
+          'url': 'http://a/320.mp3',
+          'info': {'bitrate': 320, 'extname': 'mp3'},
+        },
+      ],
+    };
+    expect(
+      KgReadApi.parseStreamUrlForQuality(json, AudioQuality.standard)!.url,
+      'http://a/320.mp3',
+    );
+  });
+
+  test('按音质挑直链：无候选返回 null', () {
+    expect(KgReadApi.parseStreamUrlForQuality(const {}, AudioQuality.high), isNull);
+    expect(
+      KgReadApi.parseStreamUrlForQuality({
+        'data': [
+          {'quality': '128', 'url': '', 'info': {'tracker_url': <String>[]}},
+        ],
+      }, AudioQuality.high),
+      isNull,
+    );
+  });
+
   test('非预期结构返回空列表', () {
     expect(KgReadApi.parseSearchSongs({'data': null}), isEmpty);
     expect(KgReadApi.parseSearchSongs(const {}), isEmpty);
