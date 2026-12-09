@@ -30,6 +30,12 @@ class KgEndpoints {
   static const lyricDownload = KgEndpoint(KgConfig.hostLyrics, '/download');
   static const rankList = KgEndpoint(KgConfig.hostGateway, '/ocean/v6/rank/list');
   static const rankAudio = KgEndpoint(KgConfig.hostGateway, '/openapi/kmr/v2/rank/audio');
+  static const sheetHot =
+      KgEndpoint(KgConfig.hostGateway, '/miniyueku/v1/opern_square/get_home_hot_opern');
+  static const sheetDetail = KgEndpoint('https://miniyueku.kugou.com', '/v1/opern/detail');
+  static const sheetList = KgEndpoint(KgConfig.hostGateway, '/miniyueku/v1/opern/list');
+  static const playlistSongs =
+      KgEndpoint(KgConfig.hostGateway, '/pubsongs/v2/get_other_list_file_nofilt');
 }
 
 /// 匿名只读接口（S4-A：搜索族）。
@@ -176,6 +182,57 @@ class KgReadApi {
     return parseKmrSongs(songs);
   }
 
+  /// 热门歌单广场（Web 签名），用于拿真实歌单 id。
+  Future<List<Map<String, dynamic>>> sheetHot({int opernType = 1}) async {
+    final json = await _get(KgEndpoints.sheetHot, {
+      'srcappid': '2919',
+      'opern_type': '$opernType',
+    }, salt: KgConfig.saltWeb);
+    final data = json['data'];
+    final list = data is Map ? data['list'] ?? data['info'] : data;
+    if (list is! List) return const [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  /// 歌单详情（miniyueku）。
+  Future<Map<String, dynamic>> playlistDetail(String id, {String source = '1'}) =>
+      _get(KgEndpoints.sheetDetail, {'id': id, 'source': source});
+
+  /// 由歌曲 album_audio_id 找相关歌单（用于取真实歌单 id）。
+  Future<List<Map<String, dynamic>>> sheetList(String albumAudioId,
+      {int page = 1, int pageSize = 20}) async {
+    final json = await _get(KgEndpoints.sheetList, {
+      'album_audio_id': albumAudioId,
+      'opern_type': '0',
+      'page': '$page',
+      'pagesize': '$pageSize',
+    });
+    final data = json['data'];
+    final list = data is Map ? data['list'] ?? data['info'] : data;
+    if (list is! List) return const [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  /// 歌单曲目。[beginIndex] 是起始索引，不是页码。
+  Future<List<Song>> playlistSongs(String globalCollectionId,
+      {int beginIndex = 0, int pageSize = 30}) async {
+    final json = await _get(KgEndpoints.playlistSongs, {
+      'area_code': '1',
+      'begin_idx': '$beginIndex',
+      'plat': '1',
+      'type': '1',
+      'mode': '1',
+      'personal_switch': '1',
+      'extend_fields': 'abtags,hot_cmt,popularization',
+      'pagesize': '$pageSize',
+      'global_collection_id': globalCollectionId,
+    });
+    final data = json['data'];
+    final list = data is Map ? data['songs'] ?? data['info'] ?? data['list'] : data;
+    if (list is! List) return const [];
+    return parseKmrSongs(list);
+  }
+
   static String? _fixImg(String url) =>
       url.isEmpty ? null : url.replaceAll('{size}', '400');
 
@@ -248,13 +305,15 @@ class KgReadApi {
   }
 
   Future<Map<String, dynamic>> _get(
-      KgEndpoint ep, Map<String, String> params) async {
+      KgEndpoint ep, Map<String, String> params,
+      {String salt = KgConfig.saltLite}) async {
     final req = KgRequestBuilder.build(
       baseUrl: ep.host,
       path: ep.path,
       identity: identity,
       params: params,
       router: ep.router,
+      salt: salt,
     );
     final res = await _client
         .get(req.uri, headers: req.headers)
@@ -288,11 +347,12 @@ class KgReadApi {
         artist: '${item['SingerName'] ?? ''}',
         hash: hash,
         albumId: item['AlbumID']?.toString(),
-        albumAudioId: item['AlbumAudioID']?.toString(),
+        albumAudioId: (item['Audioid'] ?? item['AlbumAudioID'])?.toString(),
+        albumName: '${item['AlbumName'] ?? ''}'.isEmpty ? null : '${item['AlbumName']}',
+        coverUrl: _fixImg('${item['AlbumImage'] ?? item['Image'] ?? ''}'),
         duration: (item['Duration'] as num?) == null
             ? null
             : Duration(seconds: (item['Duration'] as num).toInt()),
-        coverUrl: null,
       ));
     }
     return songs;
