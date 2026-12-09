@@ -1,61 +1,107 @@
 import 'dart:convert';
-import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kamusic/core/kg/kg_config.dart';
 import 'package:kamusic/core/kg/kg_crypto.dart';
 import 'package:kamusic/core/kg/kg_signer.dart';
+import 'package:kamusic/core/kg/kg_transport.dart';
 
 void main() {
   group('KgCrypto', () {
-    test('MD5 标准向量', () {
-      expect(KgCrypto.md5Hex('abc').toLowerCase(), '900150983cd24fb0d6963f7d28e17f72');
+    test('MD5 小写标准向量', () {
+      expect(KgCrypto.md5Hex('abc'), '900150983cd24fb0d6963f7d28e17f72');
     });
 
-    test('AES-256-CBC 可逆且输出为大写 Hex', () {
-      const key = 'k1';
-      final plain = utf8.encode('hello kugou');
-      final padded = Uint8List.fromList([...plain, ...List.filled(16 - plain.length % 16, 0)]);
-      final cipher = KgCrypto.aes256CbcHex(key, padded);
-      expect(RegExp(r'^[0-9A-F]+$').hasMatch(cipher), isTrue);
-      expect(cipher.length, padded.length * 2);
+    test('AES-256 往返一致，密文为小写 Hex', () {
+      const key = 'k3y';
+      const plain = '{"a":1}';
+      final cipher = KgCrypto.aes256CbcHex(key, plain);
+      expect(RegExp(r'^[0-9a-f]+$').hasMatch(cipher), isTrue);
+      expect(KgCrypto.aes256CbcDecryptHex(key, cipher), plain);
     });
 
-    test('AES-128-CBC 输出为 Base64 且长度对齐', () {
-      final plain = Uint8List.fromList(List.filled(32, 7));
-      final b64 = KgCrypto.aes128CbcBase64('abcdef', plain);
-      expect(base64.decode(b64).length, 32);
+    test('AES-128 往返一致，密文为 Base64', () {
+      const key = 'abcdef';
+      const plain = '{"listid":"1"}';
+      final b64 = KgCrypto.aes128CbcBase64(key, plain);
+      expect(KgCrypto.aes128CbcDecryptBase64(key, b64), plain);
     });
 
-    test('RSA PKCS#1 填充结构正确（e=1 时结果即填充块）', () {
+    test('RSA PKCS#1 填充结构（e=1 时为原文填充块）', () {
       final n = BigInt.parse('ff' * 128, radix: 16);
-      final out = KgCrypto.rsaPkcs1(n: n, e: BigInt.one, data: utf8.encode('x'));
-      expect(out.length, 128);
-      expect(out[0], 0x00);
-      expect(out[1], 0x02);
+      final hex = KgCrypto.rsaPkcs1Hex(n: n, e: BigInt.one, data: 'x');
+      expect(hex.length, 256);
+      expect(hex.startsWith('0002'), isTrue);
+      expect(hex.endsWith('78'), isTrue); // 'x' = 0x78
+    });
+
+    test('KRC 解码：构造合法载荷可还原', () {
+      // 明文 -> zlib -> 前置 4 字节 -> 16 字节密钥 XOR -> base64
+      final payload = utf8.encode('[0,100]hello');
+      final z = ZLibEncoder().encode(payload);
+      const key = [64, 71, 97, 119, 94, 50, 116, 71, 81, 54, 49, 45, 206, 210, 110, 105];
+      final bytes = <int>[0, 0, 0, 0, ...z];
+      for (var i = 4; i < bytes.length; i++) {
+        bytes[i] = bytes[i] ^ key[(i - 4) % key.length];
+      }
+      expect(KgCrypto.krcDecode(base64.encode(bytes)), '[0,100]hello');
     });
   });
 
   group('KgSigner', () {
-    test('Default 签名与参数插入顺序无关', () {
-      final a = KgSigner.signSalt('S', {'b': 2, 'a': 1});
-      final b = KgSigner.signSalt('S', {'a': 1, 'b': 2});
-      expect(a, b);
-      expect(a.length, 32);
+    test('Default 与参数顺序无关', () {
+      expect(KgSigner.signSalt('S', {'b': '2', 'a': '1'}),
+          KgSigner.signSalt('S', {'a': '1', 'b': '2'}));
     });
 
-    test('body 参与摘要', () {
-      final without = KgSigner.signSalt('S', {'a': 1});
-      final withBody = KgSigner.signSalt('S', {'a': 1}, body: '{"x":1}');
-      expect(without, isNot(withBody));
+    test('V5 为 32 位小写 Hex', () {
+      final v5 = KgSigner.signV5(hash: 'H', salt: 'S', appid: 3116, mid: 'M', userid: '0');
+      expect(RegExp(r'^[0-9a-f]{32}$').hasMatch(v5), isTrue);
+    });
+  });
+
+  group('KgRequestBuilder', () {
+    test('注入身份参数并附带风控头与签名', () {
+      final req = KgRequestBuilder.build(
+        baseUrl: KgConfig.hostGateway,
+        path: '/v2/search/song',
+        identity: const KgIdentity(mid: 'MID', userid: '0'),
+        params: {'keyword': '晴天'},
+        router: 'complexsearch',
+        clientTimeMs: 1700000000000,
+      );
+      final q = req.uri.queryParameters;
+      expect(q['appid'], '3116');
+      expect(q['clienttime'], '1700000000000');
+      expect(q['dfid'], '-');
+      expect(q['signature']!.length, 32);
+      expect(req.headers['x-router'], 'complexsearch');
+      expect(req.headers['kg-rf'], KgConfig.riskHeaders['kg-rf']);
+      expect(req.headers['User-Agent'], KgConfig.uaLite);
     });
 
-    test('V5 与 Web 输出 32 位大写 Hex', () {
-      final v5 = KgSigner.signV5(
-          hash: 'H', salt: 'S', appid: 3116, mid: 'M', userid: '0');
-      final web = KgSigner.signWeb('W', {'a': 1});
-      for (final s in [v5, web]) {
-        expect(RegExp(r'^[0-9A-F]{32}$').hasMatch(s), isTrue);
-      }
+    test('签名覆盖（除 signature 外）全部参数', () {
+      final req = KgRequestBuilder.build(
+        baseUrl: KgConfig.hostGateway,
+        path: '/x',
+        identity: const KgIdentity(mid: 'MID'),
+        params: {'keyword': 'a'},
+        clientTimeMs: 1700000000000,
+      );
+      final q = Map<String, String>.of(req.uri.queryParameters)..remove('signature');
+      expect(req.uri.queryParameters['signature'], KgSigner.signSalt(KgConfig.saltLite, q));
+    });
+
+    test('登录后带 token', () {
+      final req = KgRequestBuilder.build(
+        baseUrl: KgConfig.hostGateway,
+        path: '/x',
+        identity: const KgIdentity(token: 'T1'),
+        clientTimeMs: 1,
+      );
+      expect(req.uri.queryParameters['token'], 'T1');
     });
   });
 }
