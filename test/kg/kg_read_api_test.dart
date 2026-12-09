@@ -39,6 +39,25 @@ void main() {
     expect(await api.lyric(), '');
   });
 
+  test('kmr 歌曲映射：从 audio_info 取 hash 与时长', () {
+    final songs = KgReadApi.parseKmrSongs([
+      {
+        'songname': '白日梦醒',
+        'author_name': '周太初',
+        'album_id': '111',
+        'album_audio_id': '222',
+        'album_info': {'cover': 'http://imge.kugou.com/{size}/a.jpg'},
+        'audio_info': {'hash_flac': '', 'hash_320': 'ABC123', 'duration_320': 245},
+      },
+      {'songname': '缺 hash'},
+    ]);
+    expect(songs.length, 1);
+    expect(songs.first.title, '白日梦醒');
+    expect(songs.first.hash, 'ABC123');
+    expect(songs.first.duration, const Duration(seconds: 245));
+    expect(songs.first.coverUrl, contains('/400/'));
+  });
+
   test('非预期结构返回空列表', () {
     expect(KgReadApi.parseSearchSongs({'data': null}), isEmpty);
     expect(KgReadApi.parseSearchSongs(const {}), isEmpty);

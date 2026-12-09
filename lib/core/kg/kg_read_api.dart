@@ -28,6 +28,8 @@ class KgEndpoints {
   static const lyricSearch = KgEndpoint(KgConfig.hostLyrics, '/v1/search');
   static const lyricLegacySearch = KgEndpoint(KgConfig.hostLyrics, '/search');
   static const lyricDownload = KgEndpoint(KgConfig.hostLyrics, '/download');
+  static const rankList = KgEndpoint(KgConfig.hostGateway, '/ocean/v6/rank/list');
+  static const rankAudio = KgEndpoint(KgConfig.hostGateway, '/openapi/kmr/v2/rank/audio');
 }
 
 /// 匿名只读接口（S4-A：搜索族）。
@@ -117,6 +119,132 @@ class KgReadApi {
     final content = '${dl['content'] ?? ''}';
     if (content.isEmpty) return '';
     return KgCrypto.krcDecode(content);
+  }
+
+  /// 榜单列表（parentid=0 的顶级榜）。
+  Future<List<RankBoard>> rankList({bool withSong = true}) async {
+    final json = await _get(KgEndpoints.rankList, {
+      'plat': '2',
+      'withsong': withSong ? '1' : '0',
+      'parentid': '0',
+    });
+    final data = json['data'];
+    final info = data is Map ? data['info'] : null;
+    if (info is! List) return const [];
+    return [
+      for (final item in info.whereType<Map>())
+        if ('${item['rankid'] ?? ''}'.isNotEmpty)
+          RankBoard(
+            id: '${item['rankid']}',
+            name: '${item['rankname'] ?? ''}',
+            coverUrl: _fixImg('${item['img_9'] ?? item['album_img_9'] ?? ''}'),
+            classify: (item['classify'] as num?)?.toInt() ?? 0,
+          ),
+    ];
+  }
+
+  /// 榜单曲目（需 rank_id；kg-tid 头由服务端用于榜单埋点）。
+  Future<List<Song>> rankSongs(
+    String rankId, {
+    int page = 1,
+    int pageSize = 30,
+    int rankCid = 0,
+  }) async {
+    final req = KgRequestBuilder.build(
+      baseUrl: KgEndpoints.rankAudio.host,
+      path: KgEndpoints.rankAudio.path,
+      identity: identity,
+      body: jsonEncode({
+        'filter_original_remarks': 1,
+        'area_code': 1,
+        'pagesize': pageSize,
+        'rank_cid': rankCid,
+        'type': 1,
+        'page': page,
+        'rank_id': int.tryParse(rankId) ?? rankId,
+      }),
+    );
+    final res = await _client
+        .post(req.uri, headers: {...req.headers, 'kg-tid': '369'}, body: req.body)
+        .timeout(KgConfig.requestTimeout);
+    if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode} rank/audio');
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is! Map<String, dynamic>) throw StateError('rank/audio 响应异常');
+    final data = json['data'];
+    final songs = data is Map ? data['songlist'] ?? data['songs'] ?? data['info'] : null;
+    if (songs is! List) return const [];
+    return parseKmrSongs(songs);
+  }
+
+  static String? _fixImg(String url) =>
+      url.isEmpty ? null : url.replaceAll('{size}', '400');
+
+  /// kmr 结构化歌曲（audio_info/album_info 嵌套），榜单与专辑接口使用。
+  static List<Song> parseKmrSongs(List<dynamic> list) {
+    final songs = <Song>[];
+    for (final item in list.whereType<Map>()) {
+      final audio = item['audio_info'];
+      final album = item['album_info'];
+      // kmr 的 audio_info 按音质分字段存 hash（hash_flac/hash_320/hash_128）。
+      final hash = audio is Map
+          ? _firstNonEmpty([audio['hash_flac'], audio['hash_320'], audio['hash_128'], audio['hash_high'], audio['hash']])
+          : '${item['hash'] ?? item['FileHash'] ?? ''}';
+      if (hash.isEmpty) continue;
+      final title = '${item['songname'] ?? item['FileName'] ?? ''}';
+      if (title.isEmpty) continue;
+      songs.add(Song(
+        id: hash,
+        title: title,
+        artist: '${item['author_name'] ?? item['SingerName'] ?? ''}',
+        hash: hash,
+        albumId: item['album_id']?.toString(),
+        albumAudioId: item['album_audio_id']?.toString(),
+        albumName: album is Map ? '${album['album_name'] ?? ''}' : null,
+        coverUrl: _fixImg(album is Map ? '${album['cover'] ?? album['sizable_cover'] ?? ''}' : ''),
+        duration: _durationOf(audio),
+      ));
+    }
+    return songs;
+  }
+
+  static String _firstNonEmpty(List<Object?> values) {
+    for (final v in values) {
+      final s = '${v ?? ''}';
+      if (s.isNotEmpty && s != 'null') return s;
+    }
+    return '';
+  }
+
+  static Duration? _durationOf(Object? audio) {
+    if (audio is! Map) return null;
+    final seconds = _firstNonEmpty([audio['duration_flac'], audio['duration_320'], audio['duration_128'], audio['duration']]);
+    final value = int.tryParse(seconds);
+    return value == null ? null : Duration(seconds: value);
+  }
+
+  /// 通用歌曲数组映射（榜单/歌单/专辑共用 FileHash+FileName 结构）。
+  static List<Song> parseSongList(List<dynamic> list) {
+    final songs = <Song>[];
+    for (final item in list.whereType<Map>()) {
+      final hash = '${item['FileHash'] ?? item['hash'] ?? ''}';
+      if (hash.isEmpty) continue;
+      final fileName = '${item['FileName'] ?? item['filename'] ?? ''}';
+      final title = '${item['OriSongName'] ?? item['songname'] ?? ''}'.isNotEmpty
+          ? '${item['OriSongName'] ?? item['songname']}'
+          : (fileName.contains(' - ') ? fileName.split(' - ').last : fileName);
+      songs.add(Song(
+        id: hash,
+        title: title,
+        artist: '${item['SingerName'] ?? item['singername'] ?? ''}',
+        hash: hash,
+        albumId: (item['AlbumID'] ?? item['album_id'])?.toString(),
+        albumAudioId: (item['AlbumAudioID'] ?? item['album_audio_id'])?.toString(),
+        duration: (item['Duration'] ?? item['duration']) is num
+            ? Duration(seconds: ((item['Duration'] ?? item['duration']) as num).toInt())
+            : null,
+      ));
+    }
+    return songs;
   }
 
   Future<Map<String, dynamic>> _get(
