@@ -140,6 +140,8 @@ flutter build apk --release --target-platform android-arm64
 
 产物：`build/app/outputs/flutter-apk/app-release.apk`。
 
+CI 与发布资产统一使用 `KMD`（KugouMusicDirect）前缀命名：`KMD_android_v<版本>.apk`、`KMD_ios_unsigned_v<版本>.ipa`、`KMD_windows_x64_v<版本>.zip`。
+
 签名密钥不进仓库，本地打包请在 `android/key.properties` 指向自己的 keystore；直接 `flutter run` 调试不需要。
 
 ### 环境变量

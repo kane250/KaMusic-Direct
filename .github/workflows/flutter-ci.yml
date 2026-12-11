@@ -148,10 +148,20 @@ jobs:
             "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk || true
           fi
 
+      # 产物统一命名：KMD（KugouMusicDirect）_平台_v版本.扩展名
+      - name: Rename APK to KMD
+        id: pack
+        run: |
+          VER=$(sed -n 's/^version: *//p' pubspec.yaml | head -1 | cut -d+ -f1)
+          APK="KMD_android_v${VER}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          echo "✅ APK renamed: $APK ($(du -h "$APK" | cut -f1))"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: kgka-music-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: KMD-android-release-apk
+          path: ${{ steps.pack.outputs.apk }}
           if-no-files-found: error
           retention-days: 30
