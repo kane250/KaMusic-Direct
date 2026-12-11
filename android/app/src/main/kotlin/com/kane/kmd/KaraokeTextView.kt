@@ -1,4 +1,4 @@
-package com.kane.kamusic
+package com.kane.kmd
 
 import android.content.Context
 import kotlin.math.abs

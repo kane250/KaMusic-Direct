@@ -1,4 +1,4 @@
-package com.kane.kamusic
+package com.kane.kmd
 
 import android.Manifest
 import android.app.DownloadManager
@@ -25,8 +25,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import com.kane.kamusic.widget.BaseMusicWidgetProvider
-import com.kane.kamusic.widget.WidgetStateStore
+import com.kane.kmd.widget.BaseMusicWidgetProvider
+import com.kane.kmd.widget.WidgetStateStore
 import com.ryanheise.audioservice.AudioServiceActivity
 import com.hchen.superlyricapi.SuperLyricHelper
 import com.hchen.superlyricapi.SuperLyricData

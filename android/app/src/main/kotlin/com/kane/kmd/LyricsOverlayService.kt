@@ -1,4 +1,4 @@
-package com.kane.kamusic
+package com.kane.kmd
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -28,13 +28,13 @@ class LyricsOverlayService : Service() {
         const val CHANNEL_ID = "kamusic.lyrics_overlay"
         const val NOTIFICATION_ID = 9001
 
-        const val ACTION_UPDATE_LYRICS = "com.kane.kamusic.UPDATE_LYRICS"
-        const val ACTION_UPDATE_PLAY_STATE = "com.kane.kamusic.UPDATE_PLAY_STATE"
-        const val ACTION_HIDE = "com.kane.kamusic.HIDE_LYRICS"
-        const val ACTION_UPDATE_KARAOKE = "com.kane.kamusic.UPDATE_KARAOKE"
-        const val ACTION_UPDATE_SETTINGS = "com.kane.kamusic.UPDATE_SETTINGS"
-        const val ACTION_SET_APP_FOREGROUND = "com.kane.kamusic.SET_APP_FOREGROUND"
-        const val ACTION_VISIBILITY_CHANGED = "com.kane.kamusic.LYRICS_VISIBILITY_CHANGED"
+        const val ACTION_UPDATE_LYRICS = "com.kane.kmd.UPDATE_LYRICS"
+        const val ACTION_UPDATE_PLAY_STATE = "com.kane.kmd.UPDATE_PLAY_STATE"
+        const val ACTION_HIDE = "com.kane.kmd.HIDE_LYRICS"
+        const val ACTION_UPDATE_KARAOKE = "com.kane.kmd.UPDATE_KARAOKE"
+        const val ACTION_UPDATE_SETTINGS = "com.kane.kmd.UPDATE_SETTINGS"
+        const val ACTION_SET_APP_FOREGROUND = "com.kane.kmd.SET_APP_FOREGROUND"
+        const val ACTION_VISIBILITY_CHANGED = "com.kane.kmd.LYRICS_VISIBILITY_CHANGED"
 
         const val EXTRA_CURRENT_LYRIC = "current_lyric"
         const val EXTRA_NEXT_LYRIC = "next_lyric"
@@ -434,7 +434,7 @@ class LyricsOverlayService : Service() {
 
     private fun notifySettingsChanged() {
         // Broadcast settings change so Flutter side can update its state
-        val intent = Intent("com.kane.kamusic.LYRICS_SETTINGS_CHANGED")
+        val intent = Intent("com.kane.kmd.LYRICS_SETTINGS_CHANGED")
         intent.putExtra(EXTRA_LOCKED, isLocked)
         intent.putExtra(EXTRA_PASSTHROUGH, isPassthrough)
         intent.setPackage(packageName)
