@@ -115,8 +115,14 @@ jobs:
         shell: pwsh
         run: |
           $src = 'build/windows/x64/runner/Release'
-          if (-not (Test-Path "$src/kgka_music_hl.exe")) {
-            Write-Host "❌ 未找到产物 $src/kgka_music_hl.exe"; exit 1
+          # 产物名取自 windows/CMakeLists.txt 的 BINARY_NAME（当前为 kamusic），
+          # 不要在脚本里写死，改名时只改一处。
+          $binary = (Select-String -Path windows/CMakeLists.txt -Pattern 'set\(BINARY_NAME "([^"]+)"' |
+                     Select-Object -First 1).Matches[0].Groups[1].Value
+          if (-not $binary) { Write-Host "❌ 未解析到 BINARY_NAME"; exit 1 }
+          $exe = "$src/$binary.exe"
+          if (-not (Test-Path $exe)) {
+            Write-Host "❌ 未找到产物 $exe"; exit 1
           }
           # 绿色免安装：exe 依赖同目录的 flutter_windows.dll、data/app.so、
           # data/icudtl.dat 以及各插件 dll，必须整目录打包，只取 exe 会启动即闪退。
