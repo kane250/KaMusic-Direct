@@ -1004,6 +1004,7 @@ class Song {
       artists: artists,
       isCloudDrive: isCloudDrive,
       source: source,
+      needsVip: needsVip,
     );
   }
 
@@ -1030,6 +1031,7 @@ class Song {
         // 音源必须持久化：否则重启后网易云/本地歌曲会被当成酷狗歌曲，
         // 恢复队列后点「下一首」拿不到播放地址，表现为无法切歌。
         'source': source.name,
+        if (needsVip) 'needsVip': true,
       };
 
   factory Song.fromCache(Map<String, dynamic> json) {
@@ -1059,6 +1061,7 @@ class Song {
         (value) => value.name == cachedSource,
         orElse: () => SongSource.kugou,
       ),
+      needsVip: json['needsVip'] == true,
     );
   }
 }
