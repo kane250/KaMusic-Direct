@@ -15,7 +15,7 @@ on:
   push:
     # 只在主干上打包；其它分支交给 pull_request 触发，避免同一分支跑两遍。
     branches:
-      - master
+      - main
   pull_request:
   workflow_dispatch:
 
