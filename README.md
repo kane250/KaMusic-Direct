@@ -2,306 +2,221 @@
   <img src="lib/assets/logo.png" alt="KA Music Logo" width="120" height="120" />
 </p>
 
-<h1 align="center">KA Music</h1>
+<h1 align="center">KA Music · 酷狗直连版</h1>
 
 <p align="center">
-  <strong>一个精致的第三方音乐客户端</strong>
+  <strong>客户端直连酷狗官方服务器，不依赖中间服务器</strong>
   <br />
-  基于 Flutter 构建 · 支持多平台 · Material You 设计
+  Flutter 构建 · Material You 设计 · 酷狗协议栈内置在客户端
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Flutter-3.11+-02569B?logo=flutter&logoColor=white" alt="Flutter" />
-  <img src="https://img.shields.io/badge/Dart-3.11+-0175C2?logo=dart&logoColor=white" alt="Dart" />
-  <img src="https://img.shields.io/badge/Version-2.0.5-4CAF50" alt="Version" />
-  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License" />
+  <img src="https://img.shields.io/badge/Flutter-3.11.5+-02569B?logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Dart-3.11.5+-0175C2?logo=dart&logoColor=white" alt="Dart" />
+  <img src="https://img.shields.io/badge/Version-1.7.0-4CAF50" alt="Version" />
+  <img src="https://img.shields.io/badge/Kugou-Direct-FF6B00" alt="Kugou Direct" />
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android" />
-  <img src="https://img.shields.io/badge/Platform-iOS-000000?logo=apple&logoColor=white" alt="iOS" />
   <img src="https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows&logoColor=white" alt="Windows" />
-  <img src="https://img.shields.io/badge/Platform-macOS-000000?logo=apple&logoColor=white" alt="macOS" />
   <img src="https://img.shields.io/badge/Platform-Linux-FCC624?logo=linux&logoColor=black" alt="Linux" />
-  <img src="https://img.shields.io/badge/Platform-Web-4285F4?logo=google-chrome&logoColor=white" alt="Web" />
+  <img src="https://img.shields.io/badge/Platform-macOS-000000?logo=apple&logoColor=white" alt="macOS" />
 </p>
 
 ---
 
-## 📖 简介
+## 这个仓库是什么
 
-KA Music 是一个功能丰富的 **第三方音乐播放器**，使用 Flutter 框架构建，支持 Android、iOS、Windows、macOS、Linux 及 Web 六大平台。它提供跨平台音乐搜索、在线播放、歌词展示、下载缓存等完整的音乐体验，并采用 Material You 设计语言，支持深色模式和高度自定义主题。
+KA Music 是一个 Flutter 编写的第三方音乐客户端。本仓库是它的**酷狗直连分支**：
 
-> 🔌 该项目通过第三方 API 获取音乐数据，仅供学习交流使用。
+- **酷狗音源**由客户端**直接与酷狗官方服务器通信**，签名、加密、登录、取流全部在本地完成，协议实现位于 [`lib/core/kg/`](lib/core/kg)，不再需要任何中转服务器；
+- **网易云音源**仍走可自行替换的中转服务（默认 `wyy.music.api.hoilai.cn`，可在设置里改成自建的 NeteaseCloudMusicApi）；
+- 直连通道**默认开启**，设置中保留「仅直连酷狗」开关，仅用于应急回退。
 
----
-
-## 📸 预览
-
-<!-- TODO: 截图占位 — 请替换为实际截图 -->
-
-## 功能截图
-
-| 首页推荐 | 播放器 | 歌词 |
-|:-------:|:------:|:----:|
-| ![首页](screenshots/home.jpg) | ![播放器](screenshots/player.jpg) | ![歌词](screenshots/lrc.jpg) |
-
-| 个人库 | 搜索页 | 歌单详情 |
-|:------:|:------:|:--------:|
-| ![我的](screenshots/library.jpg) | ![搜索](screenshots/search.jpg) | ![歌单](screenshots/playlist.jpg) |
-
+> 与原 fork（`kane250/KaMusic`）的关系：那条线已停止维护。本仓库为直连改造后的独立仓库，版本号自成一列（`1.x`），与上游 `3.x` 完全脱钩，不会出现「上游更新」误报。
 
 ---
 
-## ✨ 核心功能
+## 架构
 
-### 🎵 音乐播放
-
-- **多音质切换** — 标准 (128K) / 高品质 (320K) / 无损 (FLAC) 三种音质
-- **智能降级** — 播放失败时自动降级到更低音质重试，保证播放连续性
-- **后台播放** — 支持 Android 通知栏控制及锁屏播放
-- **播放模式** — 列表循环 / 随机播放 / 单曲循环
-- **倍速播放** — 支持 0.5x ~ 3.0x 变速播放
-- **音频均衡器** — 7 种预设音效（流行、摇滚、人声、低音、古典、电子、平板）
-- **低音增强** — 0~100% 强度可调
-- **定时停止** — 支持按时间或当前歌曲播放完毕后自动停止
-
-### 🎤 歌词
-
-- **逐字歌词** — 支持 KRC 格式的逐字高亮歌词
-- **歌词翻译** — 支持翻译和罗马音显示
-- **桌面歌词** — 桌面端悬浮歌词窗口
-- **歌词交互** — 双击跳转进度 / 长按复制 / 字体大小可调
-- **本地歌曲歌词** — 优先读取同名 LRC 和内嵌时间歌词，缺失时自动联网匹配并缓存，后续可离线显示
-
-#### 本地歌曲如何显示歌词
-
-1. 在 Android 的「我的 → 本地音乐」中授权读取音频并扫描歌曲。
-2. 播放歌曲时，先尝试读取可访问的同名 `.lrc` / `.LRC` 文件和音频内嵌时间歌词；LRC 支持 UTF-8、带 BOM 的 UTF-16 和 GBK 编码。
-3. 没有可用时间歌词时，先读取已缓存的匹配结果，再按歌曲名、歌手和时长联网查找歌词。成功匹配后自动保存，下次播放无需再次联网。
-
-匹配依赖音频标签；标签缺失时会尝试从文件名识别。信息不足或找不到对应录音时不会强行套用其他版本的歌词。网络请求失败不会缓存为空结果，下次播放会重试；只有普通文本内嵌歌词时，会在没有匹配结果的情况下展示该文本。Android 的文件访问权限可能影响同目录 LRC 的读取。
-
-### 🔍 搜索与发现
-
-- **多平台搜索** — 支持酷狗 + 网易云音乐双源搜索
-- **搜索建议** — 实时搜索联想
-- **热搜关键词** — 分类展示热门搜索
-- **搜索历史** — 本地保存，支持标签式快捷搜索
-- **每日推荐** — 个性化歌曲推荐
-- **推荐歌单** — 热门歌单浏览
-- **FM 电台** — 推荐电台 + 分类电台
-
-### 📚 音乐库管理
-
-- **歌单管理** — 创建 / 收藏 / 重命名 / 排序 / 批量删除
-- **歌单分享** — 一键复制歌单歌曲列表到剪贴板
-- **歌单导入** — 通过 ID 导入他人歌单
-- **跨平台歌单导入** — 在「我的」粘贴 QQ 音乐 / 网易云歌单分享链接，可新建或选择目标歌单，查看导入进度和未匹配结果
-- **歌单内搜索** — 快速查找歌单中的歌曲
-- **收藏歌曲** — 我喜欢 / 收藏管理
-- **云盘** — 个人云盘音乐存储
-- **专辑商店** — 新专辑浏览
-
-#### 导入 QQ 音乐自建歌单
-
-1. 在 QQ 音乐中把要导入的歌单设为公开，使用「分享」复制歌单链接或整段分享文本。
-2. 登录 KA Music 的酷狗账号，打开「我的 → 导入 QQ / 网易云歌单」，粘贴内容后点击「解析歌单」。
-3. 确认歌单名称和歌曲数量，选择新建歌单或已有的自建歌单，再点击「开始导入」。
-4. 完成后查看新增、已存在、未匹配及请求失败的数量；未匹配和失败歌曲可以展开查看。可停止导入，也可重新导入以重试失败项。
-
-QQ 导入支持短链接和歌单详情链接，直接读取公开歌单并分页获取歌名、歌手和时长，再匹配到当前曲库。目标歌单已有歌曲按 hash 跳过，源歌单中同名但不同歌手的歌曲会分别匹配。私密、失效或不可读取的歌单会提示错误；部分歌曲不可读取时会显示原始数量与可读取数量的差异。网易云分享链接继续使用服务器解析。
-
-### 📥 下载与缓存
-
-- **下载管理** — 支持并发下载、断点续传、进度追踪
-- **播放缓存** — 自动缓存播放过的歌曲，LRU 策略上限 300MB
-- **数据缓存** — SWR（Stale-While-Revalidate）策略，分级 TTL
-- **缓存可视化** — 数据缓存 / 下载 / 播放缓存大小查看与清理
-
-### 🎨 个性化
-
-- **Material You** — 支持 Dynamic Color，8 种预设种子色
-- **深色模式** — 跟随系统或手动切换
-- **自定义背景** — 支持从相册选取图片作为全局背景，可调透明度
-- **自定义 API** — 支持配置自定义 API 地址
-
-### 📊 数据统计
-
-- **播放历史** — 最近播放歌曲记录（最近 500 首）
-- **播放统计** — 累计播放次数、听歌时长
-- **Top 榜单** — 最常听歌手 / 歌曲 Top 10
-
----
-
-## 🏗️ 技术栈
-
-| 类别 | 技术 |
-|---|---|
-| **框架** | Flutter (SDK ^3.11.5) |
-| **语言** | Dart |
-| **音频播放** | `just_audio` — 低延迟音频引擎 |
-| **后台播放** | `audio_service` — 通知栏控制 & 后台保活 |
-| **音频焦点** | `audio_session` — 系统级音频焦点管理 |
-| **HTTP** | `http` (API 请求) + `dio` (文件下载) |
-| **持久化** | `shared_preferences` — 设置 & 缓存 |
-| **状态管理** | `ChangeNotifier` + `AnimatedBuilder`（原生方案） |
-| **路由** | Navigator 1.0 |
-| **设计系统** | Material 3 (Material You) |
-| **代码规范** | `flutter_lints` |
-
----
-
-## 📐 架构设计
-
-```
-┌─────────────────────────────────────┐
-│              UI Layer               │
-│   Pages · Widgets · AppTheme        │
-├─────────────────────────────────────┤
-│           Controllers               │
-│   Auth · Player · Download · Theme  │  ← ChangeNotifier
-├─────────────────────────────────────┤
-│            Services                 │
-│   MusicApi · CacheService           │
-│   DownloadService · AudioHandler    │
-├─────────────────────────────────────┤
-│              Core                   │
-│   ApiClient (HTTP + 重试 + Session) │
-├─────────────────────────────────────┤
-│             Config                  │
-│   AppConfig · Models                │
-└─────────────────────────────────────┘
+```mermaid
+graph LR
+  subgraph Client["KA Music 客户端"]
+    UI["UI / Controllers"] --> API["MusicApi 门面"]
+    API --> KG["lib/core/kg 酷狗协议栈"]
+    API --> WYY["网易云中转客户端"]
+    KG --> KGREQ["签名 + 加密 + 设备/会话"]
+  end
+  KGREQ --> GW["酷狗官方网关 / 取流服务"]
+  WYY --> RELAY["网易云中转（可自建）"]
 ```
 
-- **分层清晰** — UI → Controller → Service → Core，单向依赖
-- **手动 DI** — 构造函数注入，无第三方 DI 框架
-- **SWR 缓存** — 先返回缓存数据，后台刷新，失败回退缓存
-- **自动重试** — 网络请求指数退避重试（2 次，500ms/1s）
-- **Session 管理** — `X-Kg-Session-Id` 持久化，自动恢复登录
+- **协议栈**：`kg_config`（身份常量、签名盐、域名表、风控头）、`kg_crypto`（MD5/AES/RSA/KRC 解码）、`kg_signer`（Default/V5/Web 三套签名）、`kg_transport`（请求构建，签名覆盖全部 query 与 body）、`kg_device` / `kg_session`（设备与登录态持久化）、`kg_login`（验证码登录、二维码登录、刷新）、`kg_read_api`（直连端点表 + 取流解析）、`kg_direct_client`（统一门面）。
+- **取流**：`/v6/priv_url` 按专辑音频 hash 对齐返回 CDN 直链，客户端按用户选择的档位做「精确档 → 就近降档 → 向上兜底」选择。
+- **登录**：手机号验证码，或酷狗 App 扫码（二维码）登录。全新手机号需先在酷狗官方 App 或 `kugou.com/reg/web` 完成首次注册。
 
 ---
 
-## 🚀 快速开始
+## 功能
+
+### 音乐播放
+- 多音质切换：标准（128K）/ 高品质（320K）/ 无损（FLAC）
+- 智能降级：播放失败自动降档重试，保证连续性
+- 按网络自动降档：移动网络、蓝牙输出时无损自动降到 320K（可关）
+- 下一首预取：起播后台解析下一首地址，切歌更跟手
+- 后台播放、通知栏与锁屏控制
+- 播放模式（列表 / 随机 / 单曲循环）、0.5x–3.0x 倍速
+- 7 种均衡器预设、低音增强、定时停止
+
+### 歌词
+- KRC 逐字歌词高亮、翻译、罗马音
+- 桌面端悬浮歌词窗口；歌词字体大小可调、双击跳转
+- 本地歌曲：优先读同名 LRC 与内嵌时间歌词，缺失时联网匹配并缓存，可离线复用
+
+### 搜索与发现
+- 酷狗 + 网易云双源搜索、实时联想、热搜关键词
+- 每日推荐、推荐歌单、FM 电台（推荐 / 分类）
+
+### 音乐库
+- 歌单创建 / 收藏 / 重命名 / 排序 / 批量删除 / 分享
+- 收藏歌单直连读取（按歌单所有者 ID 走公开接口）
+- 云盘、专辑商店、歌手详情与专辑列表
+- 歌单导入：按 ID 导入、粘贴 QQ 音乐 / 网易云分享链接跨平台导入（含未匹配明细）
+- 评论浏览
+
+### 下载与缓存
+- 并发下载、断点续传、进度追踪
+- 播放缓存 LRU（有损 300MB / 无损 800MB 双池）
+- 数据缓存 SWR 分级 TTL，容量可视化与清理
+
+### 统计与个性化
+- 播放历史（最近 500 首）、播放统计、最常听歌手 / 歌曲 Top 10
+- 音质与预取埋点（本地保存，不上传）
+- Material You 动态取色、深色模式、自定义背景、自定义 API 地址
+
+---
+
+## 音质与账号权益（实测结论）
+
+| 账号权益 | 免费曲实际码率 | 320K / FLAC | VIP 曲 |
+|---|---|---|---|
+| 无会员 | 128K 明文直链 | 请求被服务端裁到 128K | 无直链（`privilege=5`） |
+| svip / tvip（概念版会员） | 128K，且可能下发 `.mgg` 加密流 | 不提供 | 无直链 |
+| dvip（豪华 VIP）/ qvip（音乐包） | 按权益提供 | 可用 | 按权益提供 |
+
+要点：
+
+- 音质上限由**账号权益**决定，不是客户端参数问题；`vip=0/1` 对结果没有影响。
+- 本仓库**不解密** `.mgg` 加密流：检测到加密流时改走匿名取流拿明文 128K 兜底，这是取舍后的稳定方案。
+- svip / tvip 是概念版的轻量会员，主打免广告、每日福利、听歌时长奖励，不含无损与付费曲库。
+
+---
+
+## 快速开始
 
 ### 环境要求
 
-- Flutter SDK >= 3.11.5
-- Dart SDK >= 3.11.5
-- Android Studio / VS Code
-- 目标平台对应的 SDK
+- Flutter SDK >= 3.11.5（Dart >= 3.11.5）
+- Android SDK / Android Studio（打包 APK）
+- 可选：桌面端对应平台的构建工具链
 
-### 安装与运行
+### 运行
 
 ```bash
-# 克隆仓库
-git clone https://github.com/kane250/KaMusic.git
-cd KaMusic
+git clone https://github.com/kane250/KaMusic-Direct.git
+cd KaMusic-Direct
 
-# 安装依赖
 flutter pub get
-
-# 运行（选择目标平台）
-flutter run          # 自动检测设备
+flutter run                  # 自动选择设备
 flutter run -d android
-flutter run -d ios
-flutter run -d windows
-flutter run -d macos
-flutter run -d linux
-flutter run -d chrome
 ```
 
-### 本地歌词回归测试
+### 构建 Android 包
 
 ```bash
-flutter test test/local_lyrics_test.dart
+flutter build apk --release --target-platform android-arm64
 ```
 
-覆盖 LRC 编码、MP3 / FLAC 内嵌歌词、联网匹配、缓存离线复用、文件替换后缓存失效，以及同名翻唱和不同录音版本的排除。测试夹具为生成的短音频，不依赖个人音乐文件。
+产物：`build/app/outputs/flutter-apk/app-release.apk`。
 
-### 歌单导入回归测试
+签名密钥不进仓库，本地打包请在 `android/key.properties` 指向自己的 keystore；直接 `flutter run` 调试不需要。
 
-```bash
-flutter test test/playlist_import_test.dart
-```
-
-覆盖 QQ 短链接跳转、分页、同名不同歌手、重复歌曲、停止导入、写入失败，以及新建歌单到显示导入结果的界面流程。自动化测试使用模拟服务，不会修改真实账号的歌单。
-
-### 编译环境变量
+### 环境变量
 
 | 变量 | 说明 | 默认值 |
 |---|---|---|
-| `KA_MUSIC_API_BASE_URL` | 自定义默认 API 地址 | `https://music.api.hoilai.cn` |
-| `KA_MUSIC_DEBUG_LYRICS` | 启用歌词调试日志 | `true` |
+| `KA_MUSIC_API_BASE_URL` | 中转服务地址（仅应急回退与部分网易云辅助接口使用） | 空（酷狗走直连） |
+| `KA_MUSIC_DEBUG_LYRICS` | 歌词调试日志 | `true` |
 
 ```bash
-# 编译时指定环境变量示例
-flutter run --dart-define=KA_MUSIC_API_BASE_URL=https://your-api.com
+flutter run --dart-define=KA_MUSIC_API_BASE_URL=https://your-relay.example.com
 ```
 
 ---
 
-## 📁 项目结构
+## 测试
+
+```bash
+flutter test                      # 全量
+dart analyze                      # 静态检查
+```
+
+直连相关用例集中在 `test/kg/`（签名、加密、取流档位、端点解析），另有播放器、歌词、歌单导入、下载、音质降级等回归用例。
+
+---
+
+## 项目结构
 
 ```
 lib/
-├── main.dart                 # 应用入口
-├── assets/
-│   └── logo.jpg              # App Logo
-├── config/
-│   └── app_config.dart       # 全局配置（API 地址、缓存大小等）
+├── main.dart
+├── config/app_config.dart        # 版本、缓存、中转地址、环境变量
 ├── core/
-│   └── api_client.dart       # HTTP 客户端（重试、Session）
-├── controllers/
-│   ├── auth_controller.dart  # 登录认证
-│   ├── player_controller.dart# 播放引擎
-│   ├── download_controller.dart # 下载管理
-│   └── theme_controller.dart # 主题管理
+│   ├── api_client.dart           # HTTP 会话、重试
+│   └── kg/                       # 酷狗直连协议栈
+│       ├── kg_config.dart        # 身份常量、签名盐、域名、风控头
+│       ├── kg_crypto.dart        # MD5 / AES / RSA / KRC
+│       ├── kg_signer.dart        # Default / V5 / Web 签名
+│       ├── kg_transport.dart     # 请求构建与签名
+│       ├── kg_device.dart        # 设备标识
+│       ├── kg_session.dart       # 登录态
+│       ├── kg_login.dart         # 验证码 / 二维码登录
+│       ├── kg_read_api.dart      # 直连端点表与取流解析
+│       └── kg_direct_client.dart # 统一门面
+├── controllers/                  # Auth / Player / Download / Theme
 ├── models/
-│   ├── music_models.dart     # 音乐领域模型
-│   └── app_version.dart      # 版本更新模型
-├── services/
-│   ├── music_api.dart        # API 接口封装
-│   ├── cache_service.dart    # 数据缓存（SWR）
-│   ├── download_service.dart # 文件下载服务
-│   ├── music_audio_handler.dart # 后台音频服务
-│   └── ...                   # 其他服务
-└── ui/
-    ├── app_theme.dart        # 主题定义
-    ├── adaptive_layout.dart  # 响应式布局
-    ├── pages/                # 页面
-    │   ├── home_page.dart    # 首页
-    │   ├── player_page.dart  # 播放器
-    │   ├── library_page.dart # 我的
-    │   ├── search_page.dart  # 搜索
-    │   └── ...               # 其他页面
-    └── widgets/              # 可复用组件
-        ├── mini_player.dart  # 迷你播放栏
-        ├── artwork.dart      # 封面组件
-        └── ...               # 其他组件
+├── services/                     # MusicApi、缓存、下载、播放服务、歌词……
+└── ui/                           # pages / widgets / 主题
 ```
 
 ---
 
-## 📝 更新日志
+## 版本序列
 
-详细的版本更新日志请查看 [update.md](update.md)。
+本 fork 使用独立版本号 `major.minor.patch` + 5 位构建号（`major*10000 + minor*100 + patch`），与应用内更新检查解耦：
 
-**v2.0.5** 主要更新：
+- 当前：`1.7.0`（构建号 `10700`）
+- 历史：v1.3.x → 歌单与直连基建；v1.4.x → 音质降级识别；v1.5.0 → 网络/蓝牙自动降档；v1.6.0 → 下一首预取、无损缓存独立限额、本地埋点；v1.7.0 → 直连收尾与 VIP 页完善。
 
-- 播放历史 & 统计页面
-- 搜索历史、缓存管理可视化
-- 歌单排序 & 批量删除 & 分享 & 导入
-- 智能音质降级 & 网络自动重试
-- 封面加载 Shimmer 动画
+完整变更见 [update.md](update.md)。
 
 ---
 
-## 📄 许可证
+## 已知限制
 
-本项目仅供学习交流使用，请勿用于商业用途。
+- **VIP 曲与高码率受账号权益限制**，见上文音质表；客户端不会绕过付费权益。
+- **`.mgg` 加密流不解密**，走匿名明文 128K 兜底。
+- **新号注册**必须走酷狗官方渠道，客户端只做登录。
+- **Android 为主要验证平台**；Windows / Linux / macOS / Web 构建目录保留，但未做完整回归。
+- 协议随官方服务端调整可能失效，失效时可用设置里的回退开关临时切回中转。
 
 ---
+
+## 致谢与声明
+
+- 上游：[umr-xiaomai/kgka_Music_hl](https://github.com/umr-xiaomai/kgka_Music_hl)（界面与大部分业务功能源自上游 fork）。
+- 本项目仅供学习交流，请勿用于商业用途；使用需自备酷狗账号，请遵守对应平台的服务条款。
 
 <p align="center">
   <sub>Made with XiaoMai and Flutter</sub>
