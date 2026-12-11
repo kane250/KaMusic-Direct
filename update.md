@@ -2,9 +2,12 @@
 
 ## v1.7.0
 
-- **直连酷狗（实验）**：设置 → 播放 → 直连酷狗，开启后搜索与取流直接走官方服务器，失败自动回退中间服务器。
-- 取流使用 `/v6/priv_url`：按专辑音频 hash 对齐，返回 CDN 直链（当前匿名/非 VIP 为 128K）。
-- 已具备手机号验证码登录能力（内部验证通过，UI 未开放）。
+- **酷狗音源直连**：签名、加密、登录、取流全部在客户端完成（`lib/core/kg`），不再依赖中间服务器；直连默认开启，设置里保留「仅直连酷狗」开关作为应急回退。
+- 取流走 `/v6/priv_url`：按专辑音频 hash 对齐 CDN 直链；按用户选择的音质精确选档，缺档就近降档，不再恒取最高码率。
+- 登录：手机号验证码 + 酷狗 App 扫码；全新手机号需先在酷狗官方渠道注册。
+- VIP 页完善：`get_union_vip` 补 `product_type=svip` 与 `opt_product_types=dvip,qvip`，svip 与业务线条目正常下发；听歌升级奖励与每日福利拆成两个独立入口。
+- 修复：歌曲复制、播放缓存、下载元数据保留 VIP 角标（`needsVip`），跨副本不再丢失。
+- 产物与包名统一为 KMD：`KMD_android_v<版本>.apk`、`KMD_ios_unsigned_v<版本>.ipa`、`KMD_windows_x64_v<版本>.zip`；Android applicationId 与 iOS bundle id 改为 `com.kane.kmd`（旧版本需卸载重装）。
 
 ## v1.6.0
 
