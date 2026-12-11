@@ -129,6 +129,8 @@ jobs:
           Get-ChildItem $src | Select-Object Name, Length | Format-Table -AutoSize
           $ver = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)' |
                   Select-Object -First 1).Matches[0].Groups[1].Value
+          # pubspec 里是 1.7.0+10700，文件名只取前半段，与 Android / iOS 保持一致
+          $ver = ($ver -split '\+')[0]
           $zip = "KMD_windows_x64_v$ver.zip"
           Compress-Archive -Path "$src/*" -DestinationPath $zip -Force
           Write-Host "✅ ZIP created: $zip ($([math]::Round((Get-Item $zip).Length/1MB,1)) MB)"
